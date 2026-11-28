@@ -14,7 +14,7 @@ def login(client, email, password):
 
 def new_account(client, app_module):
     email = f"org-{uuid.uuid4().hex[:10]}@example.com"
-    res = client.post("/register", data={"email": email, "password": "motdepasse-solide", "display_name": "Membre"})
+    res = client.post("/register", data={"email": email, "password": "motdepasse-solide", "display_name": "Membre", "accept_terms": "1"})
     assert res.status_code == 302, res.data
     client.get("/logout")
     return email, "motdepasse-solide"

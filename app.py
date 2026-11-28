@@ -28,6 +28,8 @@ from cryptography.fernet import Fernet, InvalidToken
 from analyzer import PhishingAnalyzer
 from security import RateLimiter, safe_next_url, client_ip, is_same_origin
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
+from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
+from plans import PLANS, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
 from pypdf import PdfReader
@@ -377,6 +379,10 @@ class _CursorResult:
     def fetchall(self):
         return self._cursor.fetchall()
 
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
 
 class PGConnection:
     """Compatibilite avec l'API sqlite3 utilisee dans le reste du code :
@@ -532,6 +538,7 @@ def init_db():
 
         # Espace entreprise (organisations, membres, cles API, quotas)
         init_org_tables(conn)
+        init_legal_tables(conn)
 
         conn.commit()
         conn.close()
@@ -836,6 +843,8 @@ def register_page():
 
     if not email_addr or not password:
         return render_template("register.html", error="Email et mot de passe requis."), 400
+    if request.form.get("accept_terms") != "1":
+        return render_template("register.html", error="Vous devez accepter les conditions générales et la politique de confidentialité."), 400
     if len(password) < MIN_PASSWORD_LENGTH:
         return render_template("register.html", error=f"Le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caracteres."), 400
     if not REGISTER_LIMITER.hit(client_ip(request)):
@@ -858,6 +867,7 @@ def register_page():
                  datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             )
             user_id = cur.lastrowid
+            record_terms_acceptance(conn, user_id)
 
             # Le tout premier compte cree herite des analyses existantes qui
             # n'appartenaient encore a personne (donnees de test anterieures
@@ -2271,6 +2281,22 @@ def _start_background_threads():
     _IMAP_THREAD_STARTED = True
     t = threading.Thread(target=imap_poll_loop, daemon=True)
     t.start()
+    threading.Thread(target=retention_loop, daemon=True).start()
+
+
+def retention_loop():
+    """Efface chaque jour le texte des analyses plus anciennes que la duree
+    de conservation annoncee dans la politique de confidentialite."""
+    while True:
+        try:
+            conn = get_db()
+            purged = purge_old_texts(conn)
+            conn.close()
+            if purged:
+                print(f"[RETENTION] {purged} texte(s) d'analyse efface(s)")
+        except Exception as e:
+            print(f"[RETENTION] Echec de la purge: {type(e).__name__}: {e}")
+        time.sleep(24 * 60 * 60)
 
 
 # Espace entreprise (offre B2B) : console /entreprise, administration /admin/entreprises
@@ -2291,6 +2317,7 @@ register_organizations(
     base_url=lambda: APP_BASE_URL, is_admin=_is_fishguard_admin,
     limiter=RateLimiter(limit=30, window=60 * 60),
 )
+register_legal(app, get_db=get_db, login_required=login_required, plans=PLANS, format_price=format_price)
 
 _start_background_threads()
 

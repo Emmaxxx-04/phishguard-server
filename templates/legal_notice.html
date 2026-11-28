@@ -1,0 +1,36 @@
+{% extends "legal_base.html" %}
+{% from "_legal_macros.html" import v %}
+{% block title %}Mentions légales{% endblock %}
+{% block content %}
+<h1>Mentions légales</h1>
+<div class="meta">Version du {{ terms_version }}</div>
+
+<h2>Éditeur</h2>
+<p>
+  {{ v(legal.editor) }}<br>
+  Forme juridique : {{ v(legal.status) }}<br>
+  Adresse : {{ v(legal.address) }}<br>
+  RCCM : {{ v(legal.rccm) }}<br>
+  NIF : {{ v(legal.nif) }}<br>
+  Email : {{ v(legal.email) }}<br>
+  Téléphone : {{ v(legal.phone) }}
+</p>
+<p>Directeur de la publication : {{ v(legal.director) }}.</p>
+
+<h2>Hébergement</h2>
+<p>Application : {{ v(legal.host) }}.<br>Base de données : {{ v(legal.db_host) }}.<br>Région d'hébergement : {{ v(legal.hosting_region) }}.</p>
+
+<h2>Données personnelles</h2>
+<p>Formalités auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ v(legal.ipdcp_ref) }}. Le détail des traitements figure dans la <a href="/confidentialite">politique de confidentialité</a>. Contact : {{ v(legal.dpo_email) }}.</p>
+
+<h2>Propriété intellectuelle</h2>
+<p>La marque FishGuard, le logo, le code, les modèles de détection et les contenus du site sont protégés. Toute reproduction sans autorisation est interdite.</p>
+
+<h2>Crédits des données</h2>
+<p>La détection a été entraînée et mesurée notamment avec les jeux de données suivants :</p>
+<ul>
+  <li><strong>Stop Arnaque 237 : Cameroon Scam Reports Dataset</strong>, <a href="https://github.com/kadian-arch/stop-arnaque-237" rel="noopener">github.com/kadian-arch/stop-arnaque-237</a>, sous licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">CC BY 4.0</a>. Modifications : sélection des messages et des colonnes, fusion avec les exemples de FishGuard.</li>
+  <li><strong>Phishing.Database</strong> (Mitchell Krog), <a href="https://github.com/mitchellkrogza/Phishing.Database" rel="noopener">github.com/mitchellkrogza/Phishing.Database</a>, licence MIT.</li>
+  <li>Liste de domaines « top 1M » archivée par Mozilla cipherscan, <a href="https://github.com/mozilla/cipherscan" rel="noopener">github.com/mozilla/cipherscan</a>.</li>
+</ul>
+{% endblock %}

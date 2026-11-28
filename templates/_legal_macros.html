@@ -1,0 +1,3 @@
+{% macro v(value) -%}
+{%- if value == '[à compléter]' -%}<span class="todo">{{ value }}</span>{%- else -%}{{ value }}{%- endif -%}
+{%- endmacro %}

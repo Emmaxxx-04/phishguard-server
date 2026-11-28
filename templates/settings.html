@@ -653,9 +653,27 @@
         </form>
         {% endif %}
       </div>
+
+      <div class="settings-card" id="mes-donnees">
+        <div class="settings-card-header">
+          <span class="settings-card-icon tone-safe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/><path d="M9 12h6"/></svg>
+          </span>
+          <h2>Mes données</h2>
+        </div>
+        <div class="desc">
+          Le texte des contenus analysés par le serveur est effacé automatiquement après 90 jours.
+          Vous pouvez télécharger une copie de vos données ou supprimer votre compte à tout moment.
+          Détails dans la <a href="/confidentialite" style="color:inherit;">politique de confidentialité</a>.
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <form method="GET" action="/settings/mes-donnees/export"><button type="submit" class="secondary">Télécharger mes données</button></form>
+          <form method="GET" action="/settings/supprimer-compte"><button type="submit" class="secondary">Supprimer mon compte</button></form>
+        </div>
+      </div>
     </div>
 
-    <footer>FishGuard — on ne mord plus à l'hameçon</footer>
+    <footer>FishGuard — on ne mord plus à l'hameçon<br><span style="font-size:12px;"><a href="/conditions" style="color:inherit;">Conditions</a> · <a href="/confidentialite" style="color:inherit;">Confidentialité</a> · <a href="/mentions-legales" style="color:inherit;">Mentions légales</a></span></footer>
   </div><!-- /content-area -->
 </div><!-- /app-shell -->
 
