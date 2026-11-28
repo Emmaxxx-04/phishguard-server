@@ -7,6 +7,12 @@ import re
 import math
 from urllib.parse import urlparse
 
+from url_model import load_url_model
+
+# Seuils du modele de domaine (calibres sur benchmarks/url_benchmark.csv)
+URL_MODEL_STRONG = 0.90
+URL_MODEL_WEAK = 0.75
+
 # Marques legitimes cibles frequentes de phishing au Togo / en Afrique de l'Ouest
 KNOWN_BRANDS = {
     "tmoney": ["tmoney.tg"],
@@ -28,7 +34,7 @@ KNOWN_BRANDS = {
     "netflix": ["netflix.com"],
     "facebook": ["facebook.com"],
     "instagram": ["instagram.com"],
-    "amazon": ["amazon.com"],
+    "amazon": ["amazon.com", "amazonaws.com", "amazon.fr"],
 }
 
 SUSPICIOUS_TLDS = [".tk", ".ml", ".ga", ".cf", ".gq", ".xyz", ".top", ".info",
@@ -100,20 +106,53 @@ def is_punycode(domain: str) -> bool:
     return "xn--" in domain
 
 
+# Suffixes publics a deux niveaux les plus courants (co.uk, com.ng, gouv.tg...)
+MULTI_PART_SUFFIXES = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "co.za", "co.jp", "ne.jp",
+    "com.br", "com.cn", "net.cn", "gov.cn", "com.ng", "gov.ng", "com.gh", "co.ke", "co.in",
+    "com.tr", "com.mx", "co.id", "com.tg", "gouv.tg", "gouv.ci", "gouv.sn", "gouv.bj",
+    "gouv.fr", "gov.tg", "com.sn", "com.ci", "co.ci", "com.bj",
+}
+
+
+def registrable_domain(domain: str) -> str:
+    """'mail.ecobank.com' -> 'ecobank.com' ; 'x.y.co.uk' -> 'y.co.uk'."""
+    labels = domain.lower().strip(".").split(".")
+    if len(labels) >= 3 and ".".join(labels[-2:]) in MULTI_PART_SUFFIXES:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+
+def subdomain_depth(domain: str) -> int:
+    d = domain.lower().replace("www.", "", 1) if domain.lower().startswith("www.") else domain.lower()
+    return max(d.count(".") - registrable_domain(d).count("."), 0)
+
+
+def _is_official(domain_clean, official_domains):
+    return any(domain_clean == o or domain_clean.endswith("." + o) for o in official_domains)
+
+
 def check_typosquatting(domain: str):
-    """Compare le domaine aux marques connues. Retourne (marque_ciblee, distance) si suspect."""
-    domain_clean = domain.replace("www.", "")
-    base = domain_clean.split(".")[0]  # partie avant le premier point
+    """Compare le domaine aux marques connues. Retourne (marque_ciblee, distance) si suspect.
+
+    On compare le nom PRINCIPAL du domaine (ecobank dans mail.ecobank.com), pas
+    le premier sous-domaine : sinon "mail" ressemblait a "gmail" et "app" a
+    "apple". Les marques courtes (uba, ems, dhl...) ne sont reconnues que comme
+    mot entier, pour ne pas les trouver dans "rubart" ou "hazemsakeek"."""
+    domain_clean = domain.lower().replace("www.", "")
+    reg = registrable_domain(domain_clean)
+    base = reg.split(".")[0]
+    tokens = set(re.split(r"[^a-z]+", domain_clean))
 
     for brand, official_domains in KNOWN_BRANDS.items():
-        if domain_clean in official_domains:
-            continue  # domaine officiel, rien a signaler
+        if _is_official(domain_clean, official_domains):
+            continue  # domaine officiel ou l'un de ses sous-domaines
         dist = levenshtein(base, brand)
-        # Distance courte = tres proche du nom de marque mais pas exact -> typosquatting probable
-        if 0 < dist <= 2 and len(brand) > 3:
+        max_dist = 1 if len(brand) <= 6 else 2
+        if len(brand) >= 5 and len(base) >= 4 and 0 < dist <= max_dist:
             return brand, dist
-        # Le nom de la marque est contenu dans un domaine plus long et suspect (ex: tmoney-secure-verif.com)
-        if brand in domain_clean and domain_clean not in official_domains:
+        contained = brand in tokens if len(brand) <= 4 else brand in domain_clean
+        if contained:
             return brand, 0
     return None, None
 
@@ -192,8 +231,7 @@ def analyze_urls(text: str):
                 reasons.append(f"Extension de domaine a risque ({tld}): {domain}")
                 break
 
-        subdomain_count = domain.count(".")
-        if subdomain_count >= 3 and not is_ip_literal(domain):
+        if not is_ip_literal(domain) and subdomain_depth(domain) >= 3:
             score += 0.10
             reasons.append(f"Nombre inhabituel de sous-domaines ({domain})")
 
@@ -205,6 +243,21 @@ def analyze_urls(text: str):
             else:
                 score += 0.30
                 reasons.append(f"Typosquatting probable de '{brand}' (distance d'edition {dist}): {domain}")
+
+        # Modele appris sur ~12 000 domaines reels (voir url_model.py et
+        # benchmarks/) : capte les motifs de domaines de phishing que les
+        # regles ci-dessus ne connaissent pas. Volontairement prudent : seul
+        # un score tres eleve suffit a lui seul a rendre un lien SUSPECT.
+        if not is_allowlisted_domain(domain) and not is_ip_literal(domain):
+            model = load_url_model()
+            if model is not None:
+                p = model.score(domain)
+                if p >= URL_MODEL_STRONG:
+                    score += 0.35
+                    reasons.append(f"Le modele FishGuard reconnait un domaine typique du phishing ({p:.0%}): {domain}")
+                elif p >= URL_MODEL_WEAK:
+                    score += 0.15
+                    reasons.append(f"Domaine ressemblant a des domaines de phishing connus ({p:.0%}): {domain}")
 
         # Detection generique de domaines a l'aspect genere aleatoirement,
         # pour les liens qui n'imitent aucune marque connue mais restent louches.
