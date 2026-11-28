@@ -1,0 +1,40 @@
+# Extension FishGuard (Chrome, Manifest V3)
+
+Version 1.1.0.
+
+## Ce qu'elle protège
+
+| Où | Comment | Ce qui est envoyé au serveur |
+|---|---|---|
+| Tous les sites | Vérifie chaque lien externe au clic, bloque si dangereux | L'adresse du lien, sans `?paramètres` ni `#ancre` |
+| Tous les sites | Repère localement les pages de phishing (champ mot de passe/OTP/carte, demande de code PIN, urgence...) | Rien pour une page ordinaire. Pour une page à risque : son adresse sans paramètres et des codes de signaux, jamais son texte |
+| WhatsApp Web, Telegram Web, Messenger | Analyse chaque message **sur l'appareil**, pastille « FishGuard : SUSPECT/PHISHING », liens protégés | Rien pour les messages. L'adresse des liens d'un message suspect uniquement |
+| Gmail, Outlook Web | Analyse complète de l'email ouvert (règles + liens + modèle ML), bandeau de risque | Sujet et corps de l'email ouvert |
+
+Au-delà de 85 % de risque, l'onglet est fermé, remplacé par une page d'avertissement, et les cookies du site sont effacés.
+
+## Installer en mode développeur
+
+1. `chrome://extensions` → activer le **mode développeur**
+2. **Charger l'extension non empaquetée** → choisir ce dossier `extension/`
+3. La page de réglages s'ouvre : cliquer **Récupérer ma clé automatiquement** (être connecté sur fishguard.me)
+
+Sans clé API, l'extension ne contacte pas le serveur : seule l'analyse locale des messageries fonctionne.
+
+## Architecture
+
+- `background.js` : seul point de contact avec le serveur (clé API, délai max 4 s, cache des verdicts, état par site, notifications, blocage)
+- `lib/rules.js` : moteur de signaux local (aucun réseau)
+- `lib/ui.js` : bandeaux et avertissements (texte inséré via `textContent`, jamais `innerHTML`)
+- `global-guard.js`, `page-monitor.js`, `content.js` (Gmail), `messaging.js` (WhatsApp, Telegram, Messenger, Outlook)
+- `popup.html` : état de la protection, site actuel, pause
+
+Les sélecteurs des messageries sont regroupés en tête de `messaging.js`, car ces sites changent régulièrement leur code.
+
+## Tests
+
+```bash
+node --test extension-tests/rules.test.js          # moteur local
+npm i --no-save playwright && npx playwright install chromium
+node extension-tests/e2e.js                        # bout en bout dans Chromium
+```

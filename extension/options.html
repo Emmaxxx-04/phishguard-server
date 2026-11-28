@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Réglages — FishGuard</title>
+<style>
+  :root{
+    --bg:#0A0F1E; --panel:#121B2E; --panel-2:#182642; --line:#233150;
+    --text:#E7ECF6; --muted:#7C8AA8; --accent:#D9A441; --accent-2:#8FA6D6; --safe:#34D399; --danger:#FF5470;
+  }
+  body{
+    margin:0; width:360px; font-family:'Segoe UI',Inter,sans-serif; background:var(--bg); color:var(--text);
+    padding:22px;
+  }
+  h1{font-size:16px; margin:0 0 4px;}
+  .sub{color:var(--muted); font-size:12px; margin-bottom:18px; line-height:1.5;}
+  label{display:block; font-size:11px; color:var(--muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;}
+  input{
+    width:100%; box-sizing:border-box; background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); padding:10px 11px; font-size:13px; font-family:monospace;
+  }
+  input:focus{outline:2px solid var(--accent); outline-offset:1px;}
+  button{
+    width:100%; margin-top:14px; background:var(--accent);
+    color:#1A1305; border:none; border-radius:8px; padding:10px; font-weight:700; font-size:13px; cursor:pointer;
+  }
+  button.secondary{
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line); font-weight:600;
+  }
+  button:disabled{opacity:0.6; cursor:default;}
+  .status{margin-top:12px; font-size:12px; display:none;}
+  .status.ok{color:var(--safe); display:block;}
+  .status.err{color:var(--danger); display:block;}
+  .divider{display:flex; align-items:center; gap:10px; margin:18px 0; color:var(--muted); font-size:11px;}
+  .divider::before, .divider::after{content:""; flex:1; height:1px; background:var(--line);}
+  a{color:var(--accent-2); text-decoration:none;}
+</style>
+</head>
+<body>
+  <h1>FishGuard</h1>
+  <div class="sub">
+    Connecte l'extension à ton compte pour que tes analyses apparaissent dans ton tableau de bord.
+  </div>
+
+  <button id="autoFetchBtn">⚡ Récupérer ma clé automatiquement</button>
+  <div class="status" id="autoStatus"></div>
+
+  <div class="divider">ou manuellement</div>
+
+  <div class="sub" style="margin-top:0;">
+    Colle ta clé API personnelle (récupérable dans
+    <a href="https://fishguard.me/settings" target="_blank" rel="noopener">fishguard.me/settings</a>).
+  </div>
+
+  <label for="apiKey">Clé API</label>
+  <input type="text" id="apiKey" placeholder="colle ta clé ici">
+
+  <button id="saveBtn" class="secondary">Enregistrer manuellement</button>
+  <div class="status" id="status">✓ Clé enregistrée</div>
+
+  <div class="divider">avancé</div>
+
+  <label for="server">Adresse du serveur FishGuard</label>
+  <input type="url" id="server" placeholder="https://fishguard.me">
+  <div class="sub" style="margin-top:6px;">
+    À modifier uniquement si votre entreprise héberge sa propre instance FishGuard.
+  </div>
+  <button id="saveServerBtn" class="secondary">Enregistrer l'adresse</button>
+  <div class="status" id="serverStatus"></div>
+
+  <div class="divider">confidentialité</div>
+  <div class="sub" style="margin-top:0;">
+    Les messages WhatsApp, Telegram et Messenger et le texte des pages visitées sont analysés
+    sur votre appareil et ne sont jamais envoyés. FishGuard reçoit seulement l'adresse (sans paramètres)
+    des liens cliqués et des pages présentant un signal de phishing, ainsi que le contenu des emails
+    ouverts dans Gmail et Outlook pour leur analyse complète.
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

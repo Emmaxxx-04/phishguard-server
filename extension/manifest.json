@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "FishGuard",
+  "version": "1.1.0",
+  "description": "Protection anti-phishing et anti-arnaques Mobile Money : liens, sites, Gmail, Outlook, WhatsApp, Telegram et Messenger.",
+  "minimum_chrome_version": "110",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": ["storage", "notifications", "cookies"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html",
+  "action": {
+    "default_title": "FishGuard",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["lib/rules.js", "lib/ui.js", "content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*",
+        "https://web.telegram.org/*",
+        "https://www.messenger.com/*",
+        "https://www.facebook.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*"
+      ],
+      "js": ["lib/rules.js", "lib/ui.js", "messaging.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": ["https://mail.google.com/*"],
+      "js": ["lib/rules.js", "lib/ui.js", "global-guard.js", "page-monitor.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
+}
