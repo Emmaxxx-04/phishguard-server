@@ -29,7 +29,7 @@ from analyzer import PhishingAnalyzer
 from security import RateLimiter, safe_next_url, client_ip, is_same_origin
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
-from plans import PLANS, format_price
+from plans import PLANS, PLAN_ORDER, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
 from pypdf import PdfReader
@@ -967,8 +967,12 @@ def logout():
 
 
 @app.route("/")
-@login_required
 def dashboard():
+    # Visiteur non connecte : vitrine publique au lieu d'une redirection
+    # seche vers la page de connexion.
+    if "user_id" not in session:
+        plans = [dict(PLANS[k], price_label=format_price(PLANS[k])) for k in PLAN_ORDER]
+        return render_template("landing.html", plans=plans)
     return render_template("dashboard.html", user_name=session.get("user_name"))
 
 
