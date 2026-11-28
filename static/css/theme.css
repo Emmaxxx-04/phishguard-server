@@ -70,16 +70,19 @@ button:not(:disabled):active, .btn:active, .nav-btn:active{transform:translateY(
 .feed-item.is-new .badge{display:inline-block; animation:fg-pop .5s .15s cubic-bezier(.3,1.6,.5,1) both}
 .result.show{animation:fg-verdict .5s cubic-bezier(.2,.8,.2,1) both}
 
-/* ---------- Tableau de bord : tuiles colorees (comme la maquette) ---------- */
-.stat-card{border:none !important; border-radius:18px !important; background:var(--stat-accent, var(--accent)) !important; color:#0F1030; backdrop-filter:none}
-.stat-card .stat-value{color:#0F1030 !important; font-weight:800; letter-spacing:-.03em}
-.stat-card .stat-label{color:rgba(15,16,48,.78) !important}
-.stat-card .stat-icon{stroke:#0F1030; color:#0F1030; opacity:.8}
-.stat-card .shared-badge{color:#0F1030; background:rgba(255,255,255,.45); border-color:rgba(15,16,48,.25)}
-.stat-card.stat-bump{box-shadow:0 0 0 3px var(--bg), 0 0 0 5px var(--stat-accent, var(--accent))}
-[data-theme="light"] .stat-card .stat-value, [data-theme="light"] .stat-card .stat-label{color:#fff !important}
-[data-theme="light"] .stat-card .stat-icon{stroke:#fff; color:#fff}
-[data-theme="light"] .stat-card .shared-badge{color:#fff; background:rgba(0,0,0,.18); border-color:rgba(255,255,255,.4)}
+/* ---------- Tableau de bord : tuiles sobres ----------
+   Fond sombre, la couleur reste un accent : pastille d'icone teintee, chiffre
+   colore et un leger halo en bas de la carte. */
+.stat-card{border:1px solid var(--line) !important; border-left:1px solid var(--line) !important; border-radius:18px !important;
+  background:linear-gradient(180deg, var(--panel), var(--panel)) padding-box !important; position:relative; overflow:hidden}
+.stat-card::after{content:""; position:absolute; left:18px; right:18px; bottom:0; height:2px; border-radius:2px;
+  background:var(--stat-accent, var(--accent)); opacity:.7}
+.stat-card::before{content:""; position:absolute; right:-40px; bottom:-60px; width:160px; height:160px; border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb, var(--stat-accent, var(--accent)) 18%, transparent), transparent 70%); pointer-events:none}
+.stat-card .stat-icon{width:34px !important; height:34px !important; padding:8px; border-radius:10px; box-sizing:border-box;
+  background:color-mix(in srgb, var(--stat-accent, var(--accent)) 14%, transparent); opacity:1}
+.stat-card .stat-value{font-weight:800; letter-spacing:-.03em}
+.stat-card.stat-bump{box-shadow:0 0 0 1px var(--stat-accent, var(--accent)), 0 12px 30px -14px var(--stat-accent, var(--accent))}
 
 /* ---------- Tableau de bord : sonar des menaces ---------- */
 .sonar-row{max-width:1200px; margin:0 auto; padding:22px 40px 0; position:relative; z-index:1}
@@ -110,9 +113,18 @@ button:not(:disabled):active, .btn:active, .nav-btn:active{transform:translateY(
 .sonar-item.ok{background:rgba(79,224,194,.10)}
 .sonar-item.is-new{animation:fg-verdict .55s cubic-bezier(.2,.8,.2,1) both}
 .sonar-item time{font:500 11px var(--f-mono); color:var(--muted); flex:0 0 auto}
-.sonar-item span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+.sonar-item span{display:block; flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
 .sonar-item b{flex:0 0 auto; margin-left:auto; font:800 10.5px var(--f-display); background:var(--piment); color:#fff; padding:3px 9px; border-radius:999px}
 .sonar-item.warn b{background:var(--warn); color:#0F1030}
 .sonar-item.ok b{background:var(--lagon); color:#0F1030}
 .sonar-empty{color:var(--muted-dim); font:400 12.5px var(--f-mono); padding:10px 0}
 .sonar-blip.left span{left:auto; right:14px}
+.sonar-blip.ok{background:var(--lagon); width:8px; height:8px; margin:-4px 0 0 -4px; animation-name:fg-echo-ok}
+.sonar-blip.ok span{display:none}
+@keyframes fg-echo-ok{0%{opacity:.9; transform:scale(1.4)} 100%{opacity:.3; transform:scale(1)}}
+
+/* Fil du sonar plus discret : fond neutre, seule l'etiquette porte la couleur. */
+.sonar-item, .sonar-item.warn, .sonar-item.ok{background:var(--panel-2); border:1px solid var(--line)}
+.sonar-item b{background:rgba(255,90,60,.16); color:var(--piment); border:1px solid rgba(255,90,60,.4)}
+.sonar-item.warn b{background:rgba(255,176,32,.14); color:var(--warn); border-color:rgba(255,176,32,.4)}
+.sonar-item.ok b{background:rgba(79,224,194,.12); color:var(--lagon); border-color:rgba(79,224,194,.35)}
