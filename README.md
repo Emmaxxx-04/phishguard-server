@@ -157,6 +157,18 @@ createdb fishguard_test
 DATABASE_URL=postgresql://postgres@localhost:5432/fishguard_test pytest -q
 ```
 
+## Qualité de détection
+
+Les performances sont mesurées sur des données publiques jamais vues à l'entraînement : voir [benchmarks/RESULTS.md](benchmarks/RESULTS.md). En résumé, 68 % des domaines de phishing et 89 % des messages d'arnaque du banc d'essai sont détectés, avec 0,3 % et 5 % de fausses alertes.
+
+```bash
+python benchmarks/evaluate.py          # mesurer
+python train_model.py                  # réentraîner le modèle de messages
+python benchmarks/train_url_model.py   # réentraîner le modèle de domaines
+```
+
+Sources et licences des données : [data/SOURCES.md](data/SOURCES.md).
+
 ## Sécurité et vie privée
 
 - En production (Render), `SECRET_KEY` est **obligatoire** : l'application refuse de démarrer sans elle.

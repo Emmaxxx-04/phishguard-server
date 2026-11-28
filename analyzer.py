@@ -5,6 +5,7 @@ et un classifieur TF-IDF + Regression Logistique explicable.
 """
 import re
 import os
+import unicodedata
 import pickle
 import numpy as np
 
@@ -17,31 +18,69 @@ URGENCY_WORDS = [
     "urgent", "immediatement", "immediat", "dans 24h", "dans les 24 heures",
     "expire", "expiration", "derniere notification", "action requise",
     "sans delai", "des maintenant", "avant expiration", "bloque", "bloquee",
-    "suspendu", "suspendue", "ferme dans",
+    "suspendu", "suspendue", "ferme dans", "date limite",
+    # anglais
+    "immediately", "within 24 hours", "will be blocked", "will be suspended",
+    "account suspended", "account blocked", "final notice", "act now",
 ]
 
 CREDENTIAL_REQUEST_WORDS = [
     "code pin", "code secret", "code otp", "coordonnees bancaires",
     "numero de carte", "cvv", "code flooz", "informations bancaires",
+    "secret code", "bank details", "card number",
 ]
+
+# Messages LEGITIMES d'operateurs et de banques : "ne partagez jamais votre
+# code", "do not share this OTP"... Ils mentionnent un code mais pour mettre
+# en garde. On n'en tient pas compte comme demande d'information sensible.
+SECURITY_ADVICE_PATTERN = re.compile(
+    r"(ne (le |la |les )?(partagez|communiquez|donnez|divulguez) jamais|ne (le |la |les )?(partagez|communiquez|donnez) pas|"
+    r"never share|do not share|don'?t share|never give|n'?est jamais demande|will never ask|ne vous demandera jamais|"
+    r"gardez (votre|ton|vos) (code|mot de passe|pin|codes)[^.]{0,20}(secret|confidentiel)|keep your (pin|code|password)[^.]{0,10}secret)",
+    re.IGNORECASE,
+)
 
 # Patterns contextuels : "mot de passe"/"identifiant" ne sont suspects que combines
 # a un verbe d'action (entrer, confirmer...), pas en simple mention ("ton mot de passe habituel")
 CREDENTIAL_ACTION_PATTERN = re.compile(
-    r"(entrez|entrer|confirmez|confirmer|saisissez|saisir|donnez|donner|"
-    r"communiquez|communiquer|renseignez|renseigner).{0,20}(mot de passe|identifiant)",
+    r"((entrez|entrer|confirmez|confirmer|saisissez|saisir|donnez|donner|"
+    r"communiquez|communiquer|renseignez|renseigner|envoyez|envoyer|tapez|composez).{0,20}"
+    r"(mot de passe|identifiant|code (secret|pin|otp|flooz|tmoney|momo|de confirmation|recu)|\bpin\b|\botp\b))|"
+    r"((enter|confirm|send|type|share|give).{0,20}(password|\bpin\b|\botp\b|secret code|the code (you|we) sent))",
     re.IGNORECASE,
 )
 
 REWARD_SCAM_WORDS = [
     "felicitations", "vous avez gagne", "gagnant", "tirage", "pret sans garantie",
-    "vous avez ete selectionne", "reclamer votre gain",
+    "vous avez ete selectionne", "reclamer votre gain", "tu as ete selectionne",
+    "donnees gratuites", "go gratuit", "cadeau", "subvention",
+    "congratulations", "you have won", "you won", "claim your", "free data", "you have been selected",
 ]
+# Faux sondages/anniversaires de marques, tres repandus en Afrique de l'Ouest
+# et centrale : "Repondez a ce sondage et gagnez 35 000 FCFA"
+REWARD_AMOUNT_PATTERN = re.compile(
+    r"\b(gagne[rz]?|gagnez|recevez|obtenez|recois|win)\b[^.]{0,40}\d[\d .]*\s?(f ?cfa|fcfa|xof|xaf|francs?|euros?|go\b)",
+    re.IGNORECASE,
+)
+SURVEY_WORDS = ["sondage", "questionnaire", "enquete", "survey"]
+
+WRONG_TRANSFER_PATTERN = re.compile(
+    r"((envoye|transfere|depose|sent|transferred)[^.]{0,40}(par erreur|by mistake|wrongly|in error))|"
+    r"(erreur de (transfert|depot))|((renvoie|renvoyez|rembourse|remboursez|refund|send)[- ]?(moi|me|it|l'argent|back))",
+    re.IGNORECASE,
+)
+
+JOB_SCAM_PATTERN = re.compile(
+    r"(recrut\w*[^.]{0,30}\d[\d .]*\s?(jeunes|personnes|agents|stagiaires|enseignants|candidats))|"
+    r"(lance (un|une) (grand |vaste )?(recrutement|campagne de recrutement))|"
+    r"(travail a domicile|frais (d'inscription|de dossier))|(job offer|work from home|recruiting \d+)",
+    re.IGNORECASE,
+)
 
 BUSINESS_SCAM_WORDS = [
-    "virement urgent", "confidentiel", "caution", "facture impayee",
+    "virement urgent", "caution", "facture impayee",
     "nouveau compte", "avant 17h", "ne pas en parler", "arriere d'impot",
-    "frais de douane", "salaire de",
+    "frais de douane", "salaire de", "wire transfer", "unpaid invoice",
 ]
 
 SUSPICIOUS_LINK_PATTERNS = [
@@ -53,10 +92,19 @@ SUSPICIOUS_LINK_PATTERNS = [
 GENERIC_GREETING = ["cher client", "cher(e) utilisateur", "cher abonne", "cher(e) client"]
 
 
+def normalize_text(text: str) -> str:
+    """Minuscules, sans accents, espaces normalises : "Immédiatement" et
+    "immediatement" doivent declencher la meme regle."""
+    t = unicodedata.normalize("NFD", text.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", t)
+
+
 def rule_based_score(text: str):
-    t = text.lower()
+    t = normalize_text(text)
     reasons = []
     score = 0.0
+    security_advice = bool(SECURITY_ADVICE_PATTERN.search(t))
 
     for w in URGENCY_WORDS:
         if w in t:
@@ -67,15 +115,28 @@ def rule_based_score(text: str):
             reasons.append(f"Langage d'urgence detecte (\"{w}\")")
             break
 
-    for w in CREDENTIAL_REQUEST_WORDS:
-        if w in t:
-            score += 0.30
-            reasons.append(f"Demande d'information sensible (\"{w}\")")
-            break
+    if not security_advice:
+        for w in CREDENTIAL_REQUEST_WORDS:
+            if w in t:
+                score += 0.30
+                reasons.append(f"Demande d'information sensible (\"{w}\")")
+                break
 
-    if CREDENTIAL_ACTION_PATTERN.search(t):
+        if CREDENTIAL_ACTION_PATTERN.search(t):
+            score += 0.30
+            reasons.append("Demande explicite de saisir ou d'envoyer un mot de passe, un code ou un PIN")
+
+    if WRONG_TRANSFER_PATTERN.search(t):
+        score += 0.35
+        reasons.append("Scenario du transfert « envoye par erreur » a rembourser — arnaque Mobile Money tres repandue")
+
+    if REWARD_AMOUNT_PATTERN.search(t) or (any(w in t for w in SURVEY_WORDS) and re.search(r"gagne|cadeau|recevez|win|gift", t)):
         score += 0.30
-        reasons.append("Demande explicite de saisir un mot de passe/identifiant")
+        reasons.append("Promesse d'argent ou de forfait gratuit (faux sondage, faux anniversaire de marque)")
+
+    if JOB_SCAM_PATTERN.search(t):
+        score += 0.30
+        reasons.append("Annonce de recrutement massif ou d'emploi facile — schema frequent de fausse offre d'emploi")
 
     for w in REWARD_SCAM_WORDS:
         if w in t:
