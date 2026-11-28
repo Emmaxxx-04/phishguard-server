@@ -1,0 +1,136 @@
+{% extends "legal_base.html" %}
+{% from "_legal_macros.html" import v %}
+{% block title %}Politique de confidentialité{% endblock %}
+{% block content %}
+<h1>Politique de confidentialité</h1>
+<div class="meta">Version du {{ terms_version }}</div>
+
+<div class="summary">
+  <p><strong>L'essentiel.</strong> FishGuard sert à vous protéger des arnaques, pas à vous surveiller.</p>
+  <p>Les messages WhatsApp, Telegram et Messenger sont analysés sur votre appareil et ne nous sont jamais envoyés. Les emails, SMS ou liens que vous soumettez au serveur sont conservés {{ retention_days }} jours, puis leur texte est effacé. Nous ne vendons aucune donnée et n'affichons aucune publicité.</p>
+  <p>Vous pouvez à tout moment télécharger vos données ou supprimer votre compte depuis vos <a href="/settings">paramètres</a>.</p>
+</div>
+
+<nav class="toc" aria-label="Sommaire">
+  <strong>Sommaire</strong>
+  <ol>
+    <li><a href="#responsable">Responsable du traitement</a></li>
+    <li><a href="#donnees">Données traitées, service par service</a></li>
+    <li><a href="#finalites">Finalités et bases légales</a></li>
+    <li><a href="#destinataires">Destinataires et prestataires</a></li>
+    <li><a href="#transferts">Transferts hors du Togo</a></li>
+    <li><a href="#durees">Durées de conservation</a></li>
+    <li><a href="#securite">Sécurité</a></li>
+    <li><a href="#droits">Vos droits</a></li>
+    <li><a href="#entreprises">Organisations clientes</a></li>
+    <li><a href="#cookies">Cookies et stockage local</a></li>
+    <li><a href="#mineurs">Mineurs</a></li>
+    <li><a href="#modifications">Modifications</a></li>
+  </ol>
+</nav>
+
+<h2 id="responsable">1. Responsable du traitement</h2>
+<p>Le responsable du traitement est {{ v(legal.editor) }}, {{ v(legal.address) }} (ci-après « FishGuard », « nous »). Pour toute question sur vos données : {{ v(legal.dpo_email) }}.</p>
+<p>Les traitements décrits ici relèvent de la loi n° 2019-014 du 29 octobre 2019 relative à la protection des données à caractère personnel au Togo{% if legal.ipdcp_ref != '[à compléter]' %}. Ils ont fait l'objet des formalités préalables auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ legal.ipdcp_ref }}{% endif %}.</p>
+
+<h2 id="donnees">2. Données traitées, service par service</h2>
+
+<h3>Votre compte</h3>
+<ul>
+  <li>Adresse email, nom affiché (facultatif), mot de passe (stocké uniquement sous forme d'empreinte, jamais en clair), clé API personnelle.</li>
+  <li>Date d'inscription, date et version des conditions acceptées.</li>
+  <li>Adresse IP de connexion, utilisée seulement en mémoire pour limiter les tentatives de connexion abusives. Elle n'est pas enregistrée en base.</li>
+</ul>
+
+<h3>Les analyses faites par le serveur</h3>
+<p>Quand un contenu est envoyé au serveur FishGuard, nous enregistrons : le texte analysé, l'expéditeur affiché (adresse email ou numéro), le canal (email, SMS, lien...), le score, le verdict, les raisons du verdict et la date. Vous voyez ces analyses dans votre tableau de bord ; elles ne sont visibles par aucun autre utilisateur.</p>
+<p>Le contenu arrive au serveur dans les cas suivants :</p>
+<ul>
+  <li><strong>Site web</strong> : ce que vous collez vous-même dans les outils « Vérifier un site » ou « Vérifier un QR code ».</li>
+  <li><strong>Extension, Gmail et Outlook Web</strong> : le texte de l'email que vous ouvrez et son expéditeur, pour une analyse complète.</li>
+  <li><strong>Extension, WhatsApp Web, Telegram Web et Messenger</strong> : les messages sont analysés <em>sur votre ordinateur</em> et ne sont jamais envoyés. Si un message paraît suspect, seule l'adresse de ses liens, sans paramètres, est vérifiée par le serveur.</li>
+  <li><strong>Extension, navigation</strong> : les pages sont analysées dans votre navigateur. Le serveur n'est contacté que si une page présente des signaux de phishing (champ de code PIN, formulation urgente...). Il reçoit alors l'adresse de la page sans paramètres et la liste des signaux, jamais le texte de la page. Quand vous cliquez sur un lien, son adresse sans paramètres peut être vérifiée.</li>
+  <li><strong>Boîte mail connectée</strong> (facultatif) : si vous connectez une boîte mail en IMAP, nous conservons l'adresse et le serveur IMAP, ainsi que le mot de passe d'application, chiffré. Chaque nouvel email reçu est analysé et enregistré comme ci-dessus. Vous pouvez déconnecter la boîte à tout moment.</li>
+  <li><strong>Application Android</strong> : par défaut, les SMS et notifications sont analysés <em>sur le téléphone</em> et rien n'est envoyé. Si vous activez le mode « serveur » dans l'application, le texte et l'expéditeur des SMS et notifications sont envoyés pour analyse. La protection des appels transcrit l'appel sur le téléphone, hors ligne, seulement quand vous l'activez pour un appel ; ni l'audio ni la transcription ne nous sont envoyés. L'accès aux contacts sert uniquement à savoir, sur le téléphone, si un numéro est inconnu.</li>
+</ul>
+
+<h3>Signalements et réputation des expéditeurs</h3>
+<p>Pour reconnaître les fraudeurs récidivistes, nous comptons combien de fois une adresse ou un numéro expéditeur a envoyé des contenus jugés frauduleux, et nous enregistrons les domaines malveillants rencontrés. Quand vous signalez un expéditeur comme frauduleux ou fiable, ce signalement est associé à votre compte. Ces informations peuvent concerner des personnes qui ne sont pas utilisatrices de FishGuard : elles sont limitées à l'identifiant de l'expéditeur et à des compteurs.</p>
+
+<h3>Enrichissement à la demande</h3>
+<p>Si vous cliquez sur « VirusTotal » ou « URLScan » pour un lien, cette adresse est transmise au service choisi. Les analyses URLScan sont demandées en mode non répertorié.</p>
+
+<h3>Espace Entreprise</h3>
+<p>Pour une organisation : son nom, son palier, le numéro de téléphone de contact, la liste des membres et leur rôle, les invitations (adresse email invitée), les clés API (stockées sous forme d'empreinte) et le nombre d'appels par mois. Les contenus analysés avec une clé d'organisation sont enregistrés comme les autres analyses.</p>
+
+<h3>Formulaire de contact</h3>
+<p>Votre adresse email et votre message nous sont transmis par email pour vous répondre. Ils ne sont pas enregistrés dans la base FishGuard.</p>
+
+<h2 id="finalites">3. Finalités et bases légales</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Finalité</th><th>Base légale</th></tr></thead>
+  <tbody>
+    <tr><td>Créer et gérer votre compte, fournir l'analyse anti-phishing, afficher votre historique</td><td>Exécution des conditions générales que vous acceptez</td></tr>
+    <tr><td>Surveiller une boîte mail, envoyer les SMS au serveur depuis l'application, transcrire un appel</td><td>Votre consentement, donné en activant la fonction et retirable à tout moment</td></tr>
+    <tr><td>Réputation des expéditeurs, liste des domaines malveillants, signalements</td><td>Intérêt légitime : lutter contre la fraude et protéger l'ensemble des utilisateurs</td></tr>
+    <tr><td>Sécuriser le service (limitation des tentatives, prévention des abus)</td><td>Intérêt légitime et obligation de sécurité</td></tr>
+    <tr><td>Facturer et gérer les abonnements des organisations</td><td>Exécution du contrat et obligations comptables</td></tr>
+    <tr><td>Améliorer la détection à partir des verdicts et de vos corrections</td><td>Intérêt légitime. Les textes ne sont pas utilisés à cette fin sous une forme qui vous identifie.</td></tr>
+  </tbody>
+</table></div>
+<p>Nous ne vendons ni ne louons aucune donnée, et nous ne faisons pas de publicité ciblée.</p>
+
+<h2 id="destinataires">4. Destinataires et prestataires</h2>
+<p>Seules les personnes habilitées de FishGuard accèdent aux données, dans la limite de leurs missions. Nous faisons appel aux prestataires suivants, qui agissent sur nos instructions :</p>
+<ul>
+  <li>Hébergement de l'application : {{ v(legal.host) }}.</li>
+  <li>Hébergement de la base de données : {{ v(legal.db_host) }}.</li>
+  <li>Envoi des emails (vérification, mot de passe oublié, invitations) : service d'envoi configuré par FishGuard.</li>
+  <li>VirusTotal et URLScan.io, uniquement pour les liens que vous leur soumettez vous-même.</li>
+  <li>Google Fonts, pour l'affichage des polices du site : votre navigateur contacte les serveurs de Google, qui reçoivent votre adresse IP.</li>
+</ul>
+<p>Les données peuvent aussi être communiquées aux autorités habilitées lorsque la loi l'exige.</p>
+
+<h2 id="transferts">5. Transferts hors du Togo</h2>
+<p>Nos prestataires d'hébergement sont situés hors du Togo ({{ v(legal.hosting_region) }}). Ces transferts sont réalisés dans les conditions prévues par la loi n° 2019-014, notamment vers des pays assurant un niveau de protection suffisant ou avec l'autorisation de l'IPDCP, et avec des garanties contractuelles de nos prestataires.</p>
+
+<h2 id="durees">6. Durées de conservation</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Donnée</th><th>Durée</th></tr></thead>
+  <tbody>
+    <tr><td>Texte des contenus analysés</td><td>{{ retention_days }} jours, puis effacé automatiquement</td></tr>
+    <tr><td>Verdict, score, expéditeur et date des analyses</td><td>Tant que le compte existe</td></tr>
+    <tr><td>Compte, boîte mail connectée, signalements</td><td>Jusqu'à la suppression du compte</td></tr>
+    <tr><td>Session de connexion</td><td>14 jours au plus</td></tr>
+    <tr><td>Invitation à une organisation</td><td>7 jours</td></tr>
+    <tr><td>Données de facturation des organisations</td><td>Durée imposée par les obligations comptables</td></tr>
+    <tr><td>Compteurs de réputation des expéditeurs et domaines malveillants</td><td>Tant qu'ils sont utiles à la lutte contre la fraude</td></tr>
+  </tbody>
+</table></div>
+<p>Quand vous supprimez votre compte, vos analyses, signalements, boîte mail connectée et appartenances aux organisations sont supprimés immédiatement.</p>
+
+<h2 id="securite">7. Sécurité</h2>
+<p>Connexions chiffrées (HTTPS), mots de passe et clés API d'organisation stockés sous forme d'empreinte, mot de passe de boîte mail chiffré, protection contre les requêtes intersites, limitation des tentatives de connexion, accès aux données réservé au compte concerné. Aucun système n'étant infaillible, nous vous informerons, ainsi que l'IPDCP, en cas de violation de données susceptible de vous affecter, dans les conditions prévues par la loi.</p>
+
+<h2 id="droits">8. Vos droits</h2>
+<p>Vous disposez des droits d'information, d'accès, de rectification, d'effacement et d'opposition sur vos données, ainsi que du droit de retirer votre consentement à tout moment.</p>
+<ul>
+  <li><strong>Accès</strong> : téléchargez vos données dans <a href="/settings">Paramètres</a>, « Télécharger mes données ».</li>
+  <li><strong>Rectification</strong> : modifiez votre email, votre nom et votre mot de passe dans les paramètres.</li>
+  <li><strong>Effacement</strong> : « Supprimer mon compte » dans les paramètres.</li>
+  <li><strong>Opposition et autres demandes</strong> : écrivez à {{ v(legal.dpo_email) }}. Nous pourrons vous demander de prouver votre identité.</li>
+</ul>
+<p>Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir l'Instance de protection des données à caractère personnel (IPDCP), à Lomé.</p>
+
+<h2 id="entreprises">9. Organisations clientes</h2>
+<p>Quand une organisation envoie des contenus à FishGuard avec sa clé API, elle décide de ce qui est analysé : FishGuard agit alors comme sous-traitant, pour son compte. L'organisation informe les personnes concernées et dispose d'une base légale pour ces traitements. La console Entreprise ne montre aux administrateurs que des statistiques (nombre de menaces, canaux, domaines). Elle ne montre jamais le contenu des messages ou emails personnels de leurs membres.</p>
+
+<h2 id="cookies">10. Cookies et stockage local</h2>
+<p>FishGuard utilise un seul cookie, strictement nécessaire : le cookie de session qui vous garde connecté. Le site enregistre aussi votre choix de thème clair ou sombre dans votre navigateur. Il n'y a ni cookie publicitaire ni outil de mesure d'audience.</p>
+
+<h2 id="mineurs">11. Mineurs</h2>
+<p>Le service s'adresse aux personnes majeures. Un mineur ne peut l'utiliser qu'avec l'accord de son représentant légal.</p>
+
+<h2 id="modifications">12. Modifications</h2>
+<p>Nous pouvons faire évoluer cette politique, par exemple quand une fonction est ajoutée. En cas de changement important, vous en serez informé par email ou dans l'application avant son entrée en vigueur. La date de version figure en haut de cette page.</p>
+{% endblock %}

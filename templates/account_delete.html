@@ -1,0 +1,34 @@
+{% extends "legal_base.html" %}
+{% block title %}Supprimer mon compte{% endblock %}
+{% block content %}
+<h1>Supprimer mon compte</h1>
+<p>La suppression est immédiate et définitive. Elle efface :</p>
+<ul>
+  <li>votre compte, votre clé API et la boîte mail connectée ;</li>
+  <li>toutes vos analyses et vos signalements ;</li>
+  <li>votre place dans les organisations dont vous êtes membre, et les organisations dont vous êtes seul membre.</li>
+</ul>
+<p>Avant de partir, vous pouvez <a href="/settings/mes-donnees/export">télécharger une copie de vos données</a>.</p>
+
+{% if blocking %}
+<div class="error">
+  Vous êtes propriétaire d'organisations qui ont d'autres membres :
+  {% for o in blocking %}<a href="/entreprise/{{ o.id }}?onglet=membres">{{ o.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+  Retirez d'abord ces membres, ou écrivez-nous pour transférer l'organisation à quelqu'un d'autre.
+</div>
+{% endif %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+{% if not blocking %}
+<form method="POST" action="/settings/supprimer-compte">
+  <p><label for="password">Confirmez avec votre mot de passe</label></p>
+  <p><input type="password" id="password" name="password" required autocomplete="current-password"></p>
+  <p style="display:flex; gap:10px; flex-wrap:wrap;">
+    <button type="submit" class="btn btn-danger">Supprimer définitivement mon compte</button>
+    <a href="/settings" class="btn btn-ghost">Annuler</a>
+  </p>
+</form>
+{% else %}
+<p><a href="/settings" class="btn btn-ghost">Retour aux paramètres</a></p>
+{% endif %}
+{% endblock %}

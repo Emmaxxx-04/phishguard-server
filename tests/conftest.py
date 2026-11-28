@@ -37,7 +37,7 @@ def user(client, app_module, monkeypatch):
     monkeypatch.setattr(app_module, "send_verification_email", lambda *a, **k: None)
     email = f"test-{uuid.uuid4().hex[:10]}@example.com"
     password = "motdepasse-solide"
-    res = client.post("/register", data={"email": email, "password": password, "display_name": "Test"})
+    res = client.post("/register", data={"email": email, "password": password, "display_name": "Test", "accept_terms": "1"})
     assert res.status_code == 302, res.data
     conn = app_module.get_db()
     row = conn.execute("SELECT api_key FROM users WHERE email = ?", (email,)).fetchone()

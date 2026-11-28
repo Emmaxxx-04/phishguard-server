@@ -1,0 +1,105 @@
+{% extends "legal_base.html" %}
+{% from "_legal_macros.html" import v %}
+{% block title %}Conditions générales{% endblock %}
+{% block content %}
+<h1>Conditions générales d'utilisation et de vente</h1>
+<div class="meta">Version du {{ terms_version }}</div>
+
+<div class="summary">
+  <p><strong>L'essentiel.</strong> FishGuard vous aide à repérer le phishing et les arnaques Mobile Money. C'est une aide à la décision, pas une garantie : restez vigilant, et ne communiquez jamais votre code PIN ou un code reçu par SMS.</p>
+  <p>L'usage personnel est gratuit. Les organisations peuvent souscrire un palier payant (partie 2).</p>
+</div>
+
+<nav class="toc" aria-label="Sommaire">
+  <strong>Sommaire</strong>
+  <ol>
+    <li><a href="#objet">Objet et acceptation</a></li>
+    <li><a href="#service">Le service</a></li>
+    <li><a href="#compte">Votre compte</a></li>
+    <li><a href="#usage">Usage acceptable</a></li>
+    <li><a href="#limites">Limites de la détection</a></li>
+    <li><a href="#pi">Propriété intellectuelle</a></li>
+    <li><a href="#donnees">Données personnelles</a></li>
+    <li><a href="#cgv">Offre Entreprise</a></li>
+    <li><a href="#paiement">Commande et paiement</a></li>
+    <li><a href="#resiliation">Durée et résiliation</a></li>
+    <li><a href="#responsabilite">Responsabilité</a></li>
+    <li><a href="#droit">Droit applicable et litiges</a></li>
+  </ol>
+</nav>
+
+<h2>Partie 1. Conditions générales d'utilisation</h2>
+
+<h2 id="objet">1. Objet et acceptation</h2>
+<p>Ces conditions encadrent l'utilisation du site fishguard.me, de l'extension de navigateur et de l'application mobile FishGuard (ensemble, le « Service »), édités par {{ v(legal.editor) }} (« FishGuard »). En créant un compte, vous acceptez ces conditions et la <a href="/confidentialite">politique de confidentialité</a>. La date et la version acceptées sont enregistrées.</p>
+
+<h2 id="service">2. Le service</h2>
+<p>FishGuard analyse les emails, SMS, messages, liens, QR codes et pages web pour signaler les tentatives de phishing et d'arnaque, notamment au Mobile Money. Le Service comprend l'analyse automatique (règles, analyse des liens, modèles d'apprentissage automatique), un tableau de bord personnel, une clé API et, pour les organisations, un espace Entreprise.</p>
+<p>Le Service évolue : nous pouvons ajouter, modifier ou retirer des fonctions. Nous faisons nos meilleurs efforts pour qu'il soit disponible en continu, sans pouvoir le garantir, en particulier pendant les opérations de maintenance.</p>
+
+<h2 id="compte">3. Votre compte</h2>
+<ul>
+  <li>Vous fournissez une adresse email valide dont vous êtes titulaire.</li>
+  <li>Vous gardez votre mot de passe et votre clé API confidentiels. Toute action faite avec eux est réputée faite par vous. Si vous pensez qu'ils ont été compromis, changez le mot de passe ou régénérez la clé immédiatement.</li>
+  <li>Vous pouvez supprimer votre compte à tout moment depuis vos paramètres.</li>
+</ul>
+
+<h2 id="usage">4. Usage acceptable</h2>
+<p>Il est interdit :</p>
+<ul>
+  <li>de soumettre des contenus que vous n'avez pas le droit de traiter, ou de surveiller une boîte mail ou un téléphone qui n'est pas le vôtre sans l'accord de son titulaire ;</li>
+  <li>d'utiliser le Service pour concevoir, tester ou améliorer des arnaques, par exemple pour trouver des messages qui échappent à la détection ;</li>
+  <li>de contourner les quotas, d'automatiser des appels en masse sans clé d'organisation, ou de perturber le fonctionnement du Service ;</li>
+  <li>de signaler volontairement à tort un expéditeur légitime comme frauduleux ;</li>
+  <li>de revendre l'accès au Service sans accord écrit de FishGuard.</li>
+</ul>
+<p>En cas de manquement, FishGuard peut suspendre ou fermer le compte concerné, après vous en avoir informé sauf urgence ou obligation légale.</p>
+
+<h2 id="limites">5. Limites de la détection</h2>
+<p>Aucun outil ne détecte 100 % des arnaques. FishGuard peut ne pas signaler un message frauduleux, ou au contraire signaler par erreur un message légitime. Le verdict est une aide à la décision : la décision d'ouvrir un lien, de payer ou de répondre vous appartient. FishGuard est tenu d'une obligation de moyens et non de résultat.</p>
+<p>FishGuard ne vous demandera jamais votre mot de passe de messagerie principal, votre code PIN Mobile Money ou un code reçu par SMS.</p>
+
+<h2 id="pi">6. Propriété intellectuelle</h2>
+<p>Le Service, son code, ses modèles, sa marque et ses contenus appartiennent à FishGuard ou à ses concédants. Vous bénéficiez d'un droit d'usage personnel, non exclusif et non transférable pendant la durée de votre compte. Les jeux de données publics utilisés pour entraîner la détection sont crédités dans les <a href="/mentions-legales">mentions légales</a>.</p>
+<p>Vous restez propriétaire des contenus que vous soumettez. Vous autorisez FishGuard à les traiter dans le seul but de fournir le Service, dans les conditions de la politique de confidentialité.</p>
+
+<h2 id="donnees">7. Données personnelles</h2>
+<p>Le traitement de vos données est décrit dans la <a href="/confidentialite">politique de confidentialité</a>, qui fait partie de ces conditions.</p>
+
+<h2>Partie 2. Conditions générales de vente (offre Entreprise)</h2>
+
+<h2 id="cgv">8. Offre Entreprise</h2>
+<p>Cette partie s'applique aux organisations (entreprises, institutions financières, associations, écoles...) qui créent un espace Entreprise. Le client est l'organisation, représentée par son propriétaire dans FishGuard, qui déclare avoir le pouvoir de l'engager. Ces ventes sont conclues entre professionnels.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Palier</th><th>Prix</th><th>Analyses API / mois</th><th>Membres</th></tr></thead>
+  <tbody>
+  {% for p in plans %}
+    <tr><td>{{ p.name }}</td><td class="nowrap">{{ format_price(p) }}</td>
+        <td>{{ "Illimité" if p.monthly_api_quota is none else "{:,}".format(p.monthly_api_quota).replace(",", " ") }}</td>
+        <td>{{ "Illimité" if p.max_members is none else p.max_members }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p>Les prix sont exprimés en francs CFA (XOF), {{ v(legal.tax_mention) }}. Le prix en vigueur est celui affiché au moment de la demande. Le palier Enterprise fait l'objet d'un devis et, le cas échéant, d'un contrat particulier qui prime sur ces conditions.</p>
+<p>Au-delà du quota mensuel d'analyses de son palier, l'API refuse les nouvelles demandes jusqu'au mois suivant ou jusqu'au passage à un palier supérieur. La protection des membres par l'extension et l'application n'est pas interrompue.</p>
+
+<h2 id="paiement">9. Commande et paiement</h2>
+<ol>
+  <li>Le client choisit un palier dans l'onglet « Abonnement » de sa console et indique un numéro de téléphone.</li>
+  <li>FishGuard le contacte pour confirmer la commande et lui communique les instructions de paiement.</li>
+  <li>Le paiement se fait d'avance, pour un mois, par Mobile Money (Flooz, Mixx by Yas) ou par virement bancaire.</li>
+  <li>Le palier est activé dès réception du paiement, en principe le jour ouvré même. Une facture ou un reçu est remis au client.</li>
+</ol>
+<p>Sans paiement de la période suivante, l'organisation repasse au palier gratuit Corail à la fin de la période payée. Ses données sont conservées ; les clés API au-delà de la limite du palier gratuit peuvent être désactivées.</p>
+
+<h2 id="resiliation">10. Durée et résiliation</h2>
+<p>L'abonnement est mensuel et sans engagement de durée, sauf contrat particulier. Le client peut arrêter à tout moment : il lui suffit de ne pas renouveler le paiement. Le mois commencé reste dû et n'est pas remboursé, sauf manquement de FishGuard. FishGuard peut résilier un abonnement en cas de manquement grave du client à ces conditions, après une mise en demeure restée sans effet pendant 15 jours.</p>
+<p>FishGuard peut modifier ses prix. Les nouveaux prix s'appliquent à partir de la période suivante, après information du client au moins 30 jours à l'avance.</p>
+
+<h2 id="responsabilite">11. Responsabilité</h2>
+<p>FishGuard n'est responsable que des dommages directs causés par une faute prouvée de sa part. Il ne répond pas des pertes résultant d'une arnaque que le Service n'a pas détectée, des pertes indirectes (manque à gagner, atteinte à l'image) ni des cas de force majeure. Pour les clients Entreprise, sa responsabilité totale est limitée au montant payé par le client au cours des douze derniers mois. Ces limites ne s'appliquent pas en cas de faute lourde ou intentionnelle, ni lorsque la loi les interdit.</p>
+
+<h2 id="droit">12. Droit applicable et litiges</h2>
+<p>Ces conditions sont régies par le droit togolais. En cas de différend, les parties cherchent d'abord une solution amiable ; écrivez-nous à {{ v(legal.email) }}. À défaut d'accord dans un délai de 30 jours, le litige est porté devant les juridictions compétentes de Lomé.</p>
+<p>FishGuard peut modifier ces conditions. Les utilisateurs sont informés de tout changement important avant son entrée en vigueur ; continuer à utiliser le Service vaut acceptation de la nouvelle version.</p>
+{% endblock %}

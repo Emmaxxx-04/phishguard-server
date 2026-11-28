@@ -1,0 +1,7 @@
+<footer class="legal" aria-label="Informations légales">
+  <span>© FishGuard</span>
+  <a href="/conditions"{% if request.path == '/conditions' %} aria-current="page"{% endif %}>Conditions générales</a>
+  <a href="/confidentialite"{% if request.path == '/confidentialite' %} aria-current="page"{% endif %}>Confidentialité</a>
+  <a href="/mentions-legales"{% if request.path == '/mentions-legales' %} aria-current="page"{% endif %}>Mentions légales</a>
+  <a href="/contact">Contact</a>
+</footer>

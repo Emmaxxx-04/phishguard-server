@@ -103,6 +103,24 @@ URLSCAN_API_KEY=
 # Offre entreprise
 ADMIN_EMAILS=moi@exemple.com          # comptes qui valident les paliers (/admin/entreprises)
 SALES_EMAIL=ventes@exemple.com        # reçoit les demandes d'abonnement (défaut : SMTP_USER)
+
+# Pages juridiques (/mentions-legales, /confidentialite, /conditions)
+# Tant qu'une valeur manque, la page affiche "[à compléter]" en rouge.
+LEGAL_EDITOR_NAME=                    # nom de l'entrepreneur ou raison sociale
+LEGAL_STATUS=                         # forme juridique (entreprise individuelle, SARL...)
+LEGAL_ADDRESS=
+LEGAL_RCCM=
+LEGAL_NIF=
+LEGAL_DIRECTOR=                       # directeur de la publication
+LEGAL_EMAIL=                          # contact public
+LEGAL_PHONE=
+LEGAL_DPO_EMAIL=                      # contact données personnelles (défaut : LEGAL_EMAIL)
+LEGAL_IPDCP_REF=                      # récépissé ou autorisation de l'IPDCP
+LEGAL_HOST=Render Services, Inc.      # hébergeur de l'application
+LEGAL_DB_HOST=                        # hébergeur de la base de données
+LEGAL_HOSTING_REGION=                 # ex. Union européenne (Francfort)
+LEGAL_TAX_MENTION=                    # ex. "hors taxes" ou "TVA non applicable"
+RETENTION_DAYS=90                     # durée de conservation du texte des analyses
 ```
 
 - Clé VirusTotal gratuite : https://www.virustotal.com/gui/join-us

@@ -249,7 +249,7 @@ def check_urlscan(url: str):
         submit_res = requests.post(
             f"{URLSCAN_BASE_URL}/scan/",
             headers=headers,
-            json={"url": url, "visibility": "public"},
+            json={"url": url, "visibility": "unlisted"},
             timeout=TIMEOUT_SECONDS,
         )
     except requests.exceptions.RequestException as e:

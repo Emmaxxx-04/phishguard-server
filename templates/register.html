@@ -55,6 +55,12 @@
   .footer-link{text-align:center; margin-top:22px; font-size:13px; color:var(--muted);}
   .footer-link a{color:var(--accent-2); text-decoration:none; font-weight:600;}
   .footer-link a:hover{text-decoration:underline;}
+  .terms{display:flex; gap:10px; align-items:flex-start; margin:16px 0 4px; font-size:13px; line-height:1.5; color:var(--muted); text-transform:none; letter-spacing:0; font-weight:400; cursor:pointer;}
+  .terms input{width:auto; margin:3px 0 0; flex:0 0 auto; accent-color:var(--accent);}
+  .terms a{color:var(--accent-2);}
+  .legal-links{text-align:center; margin-top:10px; font-size:12px;}
+  .legal-links a{color:var(--muted); text-decoration:none; margin:0 6px;}
+  .legal-links a:hover{text-decoration:underline;}
 </style>
 </head>
 <body>
@@ -82,10 +88,16 @@
       <input type="password" id="password" name="password" required minlength="8" placeholder="8 caractères minimum">
       <div class="hint">Au moins 8 caractères.</div>
 
+      <label class="terms">
+        <input type="checkbox" name="accept_terms" value="1" required>
+        <span>J'accepte les <a href="/conditions" target="_blank" rel="noopener">conditions générales</a> et la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</span>
+      </label>
+
       <button type="submit">Créer mon compte</button>
     </form>
 
     <div class="footer-link">Déjà un compte ? <a href="/login">Se connecter</a></div>
+    <div class="legal-links"><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a></div>
   </div>
 </body>
 </html>
