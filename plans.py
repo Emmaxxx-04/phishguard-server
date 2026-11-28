@@ -3,7 +3,8 @@ Paliers de l'offre entreprise FishGuard.
 
 Les quotas et les prix sont regroupes ICI pour pouvoir les ajuster sans
 toucher au reste du code. Un prix a None s'affiche "Sur devis".
-Les prix definitifs viennent du modele financier (onglet Revenus).
+Prix provisoires (approximatifs) en attendant le modele financier
+(onglet Revenus) : a ajuster ici.
 """
 
 PLANS = {
@@ -23,7 +24,7 @@ PLANS = {
     "silure": {
         "name": "Silure",
         "tagline": "PME, cabinets, agences",
-        "price_fcfa_month": None,
+        "price_fcfa_month": 25_000,
         "monthly_api_quota": 20_000,
         "max_members": 50,
         "max_api_keys": 5,
@@ -37,7 +38,7 @@ PLANS = {
     "caviar": {
         "name": "Caviar",
         "tagline": "Banques, IMF, opérateurs, grandes entreprises",
-        "price_fcfa_month": None,
+        "price_fcfa_month": 150_000,
         "monthly_api_quota": 200_000,
         "max_members": 500,
         "max_api_keys": 20,

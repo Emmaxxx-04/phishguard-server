@@ -210,6 +210,6 @@ def test_csrf_sur_les_actions_entreprise(client, user, no_email):
 
 def test_format_des_prix():
     assert plans.format_price(plans.PLANS["corail"]) == "Gratuit"
-    assert plans.format_price(plans.PLANS["silure"]) == "Sur devis"
+    assert plans.format_price(plans.PLANS["enterprise"]) == "Sur devis"
     assert plans.format_price({"price_fcfa_month": 25000}) == "25 000 FCFA / mois"
     assert plans.format_limit(None) == "Illimité"
