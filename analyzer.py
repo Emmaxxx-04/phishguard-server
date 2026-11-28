@@ -83,6 +83,20 @@ BUSINESS_SCAM_WORDS = [
     "frais de douane", "salaire de", "wire transfer", "unpaid invoice",
 ]
 
+# Demande de rappeler un numero de telephone ordinaire (arnaque par rappel) :
+# l'escroc se fait passer pour une administration ou une banque et attend
+# l'appel de la victime pour lui soutirer de l'argent ou des codes.
+CALLBACK_PATTERN = re.compile(
+    r"(rappel+e[rz]?|appele[rz]|appelez|contacte[rz]|joindre|call us|call back)[^.]{0,40}"
+    r"(\+?\d{2,3}[ .-]?)?\d{2}[ .-]?\d{2}[ .-]?\d{2}[ .-]?\d{2}",
+    re.IGNORECASE,
+)
+OFFICIAL_IMPERSONATION_WORDS = [
+    "direction", "ministere", "cadastre", "conservation fonciere", "titre foncier", "impots",
+    "otr", "douane", "police", "gendarmerie", "tribunal", "tresor", "presidence", "service client",
+    "votre banque", "ministry", "customs",
+]
+
 SUSPICIOUS_LINK_PATTERNS = [
     r"bit\.ly", r"tinyurl", r"\.tk\b", r"\.xyz\b", r"\.info\b",
     r"secure-?login", r"verif(y|ication)?[-_]?account", r"update[-_]?account",
@@ -133,6 +147,14 @@ def rule_based_score(text: str):
     if REWARD_AMOUNT_PATTERN.search(t) or (any(w in t for w in SURVEY_WORDS) and re.search(r"gagne|cadeau|recevez|win|gift", t)):
         score += 0.30
         reasons.append("Promesse d'argent ou de forfait gratuit (faux sondage, faux anniversaire de marque)")
+
+    if CALLBACK_PATTERN.search(t):
+        if any(w in t for w in OFFICIAL_IMPERSONATION_WORDS):
+            score += 0.40
+            reasons.append("Se presente comme une administration ou un service officiel et demande de rappeler un numero de telephone ordinaire — les vraies administrations ne procedent pas ainsi")
+        else:
+            score += 0.15
+            reasons.append("Demande de rappeler un numero de telephone")
 
     if JOB_SCAM_PATTERN.search(t):
         score += 0.30

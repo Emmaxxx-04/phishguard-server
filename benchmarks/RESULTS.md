@@ -25,12 +25,12 @@ Ce qui a changé :
 | Fausses alertes | 0 % | 5,1 % (2 sur 39) |
 | F1 | 0,50 | **0,89** |
 
-Le modèle seul obtient un F1 de 0,82 ± 0,08 en validation croisée sur 5 plis.
+Le modèle seul obtient un F1 de 0,81 ± 0,06 en validation croisée sur 5 plis.
 
 Ce qui a changé :
-- modèle réentraîné sur 265 messages réels (au lieu de 70 rédigés à la main), en français et en anglais ;
+- modèle réentraîné sur 266 messages réels (au lieu de 70 rédigés à la main), en français et en anglais ;
 - les règles ignoraient les accents (« immédiatement » ne déclenchait pas « immediatement ») ;
-- nouvelles règles : transfert « envoyé par erreur », faux sondages et anniversaires de marques, recrutements massifs, versions anglaises ;
+- nouvelles règles : transfert « envoyé par erreur », faux sondages et anniversaires de marques, recrutements massifs, fausse administration demandant de rappeler un numéro (cas réel reçu au Togo), versions anglaises ;
 - les messages de sécurité des opérateurs (« ne partagez jamais votre code », « Do not share this OTP ») et les codes de vérification reçus ne sont plus signalés.
 
 ## Limites (à dire honnêtement aux clients)

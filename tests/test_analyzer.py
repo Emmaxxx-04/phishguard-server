@@ -44,3 +44,16 @@ def test_code_de_verification_recu_non_signale():
 def test_faux_sondage_anniversaire():
     r = analyzer.analyze("Félicitations! MTN – Cadeau 26e anniversaire. Participez à notre sondage et gagnez 26 000 FCFA!", channel="sms")
     assert r["label"] != "LEGITIME"
+
+
+def test_fausse_administration_qui_demande_de_rappeler():
+    # SMS reel recu au Togo (novembre 2026), numero modifie
+    r = analyzer.analyze(
+        "Bonjour C'est la Direction du Cadastre de la Conservation Foncière et L'enregistrement (DCCF) "
+        "Titre Fonciers veillez nous rappeller sur le 91.23.45.67 Merci!!", channel="sms")
+    assert r["label"] == "PHISHING"
+    assert any("administration" in x for x in r["reasons"])
+
+
+def test_simple_numero_de_rappel_entre_amis_non_signale():
+    assert analyzer.analyze("Salut c'est Koffi, rappelle-moi au 90 12 34 56 quand tu peux", channel="sms")["label"] == "LEGITIME"
