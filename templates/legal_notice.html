@@ -21,7 +21,7 @@
 <p>Application : {{ v(legal.host) }}.<br>Base de données : {{ v(legal.db_host) }}.<br>Région d'hébergement : {{ v(legal.hosting_region) }}.</p>
 
 <h2>Données personnelles</h2>
-<p>Formalités auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ v(legal.ipdcp_ref) }}. Le détail des traitements figure dans la <a href="/confidentialite">politique de confidentialité</a>. Contact : {{ v(legal.dpo_email) }}.</p>
+<p>{% if legal.ipdcp_ref != '[à compléter]' %}Formalités auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ legal.ipdcp_ref }}. {% endif %}Le détail des traitements figure dans la <a href="/confidentialite">politique de confidentialité</a>. Contact : {{ v(legal.dpo_email) }}.</p>
 
 <h2>Propriété intellectuelle</h2>
 <p>La marque FishGuard, le logo, le code, les modèles de détection et les contenus du site sont protégés. Toute reproduction sans autorisation est interdite.</p>

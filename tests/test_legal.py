@@ -29,6 +29,13 @@ def test_champs_editeur_a_completer_puis_configures(client, monkeypatch):
     assert "contact@exemple.tg" in client.get("/confidentialite").get_data(as_text=True)
 
 
+def test_pas_de_declaration_ipdcp_affirmee_sans_reference(client, monkeypatch):
+    monkeypatch.delenv("LEGAL_IPDCP_REF", raising=False)
+    assert "formalités préalables" not in client.get("/confidentialite").get_data(as_text=True)
+    monkeypatch.setenv("LEGAL_IPDCP_REF", "Récépissé n° 42")
+    assert "Récépissé n° 42" in client.get("/confidentialite").get_data(as_text=True)
+
+
 def test_credit_cc_by_stop_arnaque(client):
     page = client.get("/mentions-legales").get_data(as_text=True)
     assert "Stop Arnaque 237" in page and "CC BY 4.0" in page

@@ -31,7 +31,7 @@
 
 <h2 id="responsable">1. Responsable du traitement</h2>
 <p>Le responsable du traitement est {{ v(legal.editor) }}, {{ v(legal.address) }} (ci-après « FishGuard », « nous »). Pour toute question sur vos données : {{ v(legal.dpo_email) }}.</p>
-<p>Les traitements décrits ici relèvent de la loi n° 2019-014 du 29 octobre 2019 relative à la protection des données à caractère personnel au Togo. Ils ont fait l'objet des formalités préalables auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ v(legal.ipdcp_ref) }}.</p>
+<p>Les traitements décrits ici relèvent de la loi n° 2019-014 du 29 octobre 2019 relative à la protection des données à caractère personnel au Togo{% if legal.ipdcp_ref != '[à compléter]' %}. Ils ont fait l'objet des formalités préalables auprès de l'Instance de protection des données à caractère personnel (IPDCP) : {{ legal.ipdcp_ref }}{% endif %}.</p>
 
 <h2 id="donnees">2. Données traitées, service par service</h2>
 
