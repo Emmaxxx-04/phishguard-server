@@ -1,0 +1,237 @@
+{% extends "_org_base.html" %}
+{% block title %}{{ org.name }}{% endblock %}
+{% block content %}
+{% set is_admin = member.role in ('owner', 'admin') %}
+{% set quota = plan.monthly_api_quota %}
+<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+  <div>
+    <h1>{{ org.name }}</h1>
+    <p class="lead" style="margin:0;">Palier <span class="pill accent">{{ plan.name }}</span> · Vous êtes {{ role_labels[member.role]|lower }}</p>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Sections">
+  <a class="tab {% if tab == 'apercu' %}active{% endif %}" href="?onglet=apercu">Vue d'ensemble</a>
+  <a class="tab {% if tab == 'membres' %}active{% endif %}" href="?onglet=membres">Membres ({{ members|length }})</a>
+  {% if is_admin %}<a class="tab {% if tab == 'cles' %}active{% endif %}" href="?onglet=cles">Clés API</a>{% endif %}
+  <a class="tab {% if tab == 'abonnement' %}active{% endif %}" href="?onglet=abonnement">Abonnement</a>
+</nav>
+
+{% if error %}<div class="alert err" role="alert">{{ error }}</div>{% endif %}
+{% if notice %}<div class="alert ok" role="status">{{ notice }}</div>{% endif %}
+
+{# ------------------------------------------------------------------ #}
+{% if tab == 'apercu' %}
+<div class="grid g4">
+  <div class="stat danger"><div class="v">{{ stats.threats }}</div><div class="l">Menaces bloquées</div></div>
+  <div class="stat"><div class="v">{{ stats.phishing }}</div><div class="l">Phishing</div></div>
+  <div class="stat warn"><div class="v">{{ stats.suspect }}</div><div class="l">Suspects</div></div>
+  <div class="stat"><div class="v">{{ stats.total }}</div><div class="l">Éléments analysés</div></div>
+</div>
+<p class="muted" style="font-size:12px; margin:10px 0 18px;">Sur les {{ stats.days }} derniers jours, pour les membres de l'organisation (depuis leur arrivée) et ses clés API. Le contenu des messages et emails des membres n'est jamais visible ici.</p>
+
+<div class="grid g2">
+  <section class="panel">
+    <h2>Consommation de l'API ce mois-ci</h2>
+    <p class="desc">Analyses faites avec les clés API de l'organisation.</p>
+    <div style="font-family:'Fraunces',serif; font-size:22px;">{{ format_limit(usage) }} <span class="muted" style="font-size:14px;">/ {{ format_limit(quota) }}</span></div>
+    {% if quota %}{% set pct = (usage * 100 / quota) | round(0, 'floor') %}
+    <div class="bar {% if pct >= 90 %}over{% endif %}"><span style="width:{{ [pct, 100]|min }}%"></span></div>
+    {% if pct >= 80 %}<p class="muted" style="font-size:12px;">Vous approchez de la limite de votre palier. <a href="?onglet=abonnement">Voir les paliers</a></p>{% endif %}
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Domaines malveillants rencontrés</h2>
+    <p class="desc">Les sites piégés qui ont visé votre équipe.</p>
+    {% if stats.top_domains %}
+    <table><tbody>
+      {% for d in stats.top_domains %}<tr><td class="mono" style="color:var(--danger); overflow-wrap:anywhere;">{{ d.domain }}</td><td style="text-align:right;" class="mono">{{ d.n }}×</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Aucun domaine malveillant sur la période.</div>{% endif %}
+  </section>
+</div>
+
+<div class="grid g2">
+  <section class="panel">
+    <h2>Par canal</h2>
+    {% if stats.by_channel %}
+    <table><thead><tr><th>Canal</th><th style="text-align:right;">Analyses</th><th style="text-align:right;">Menaces</th></tr></thead><tbody>
+      {% for c in stats.by_channel %}<tr><td class="mono">{{ c.channel }}</td><td style="text-align:right;" class="mono">{{ c.n }}</td><td style="text-align:right;" class="mono">{{ c.threats or 0 }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Pas encore d'activité. Invitez vos collègues et faites-leur installer l'extension.</div>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Par membre</h2>
+    {% if stats.per_member %}
+    <table><thead><tr><th>Membre</th><th style="text-align:right;">Analyses</th><th style="text-align:right;">Menaces</th></tr></thead><tbody>
+      {% for m in stats.per_member %}<tr><td>{{ m.display_name or m.email }}</td><td style="text-align:right;" class="mono">{{ m.n }}</td><td style="text-align:right;" class="mono">{{ m.threats or 0 }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Aucune activité de membre sur la période.</div>{% endif %}
+  </section>
+</div>
+
+{# ------------------------------------------------------------------ #}
+{% elif tab == 'membres' %}
+{% if invite_link %}
+<div class="panel">
+  <h2>Invitation envoyée à {{ invite_email }}</h2>
+  <p class="desc">Un email est parti. Vous pouvez aussi partager ce lien directement (WhatsApp, SMS), il est valable 7 jours et ne fonctionne que pour cette adresse email.</p>
+  <div class="secret"><code id="inviteLink">{{ invite_link }}</code><button class="btn small ghost" type="button" data-copy="inviteLink">Copier</button></div>
+</div>
+{% endif %}
+
+{% if is_admin %}
+<section class="panel">
+  <h2>Inviter un membre</h2>
+  <p class="desc">La personne crée son compte FishGuard (ou se connecte) avec cette adresse, puis installe l'extension ou l'application : elle est protégée et ses menaces bloquées apparaissent dans la vue d'ensemble.
+  {% if plan.max_members %}Palier {{ plan.name }} : {{ members|length }} / {{ plan.max_members }} membres.{% endif %}</p>
+  <form method="POST" action="/entreprise/{{ org.id }}/membres/inviter" class="row">
+    <div><label for="email">Email</label><input type="email" id="email" name="email" required placeholder="prenom.nom@entreprise.tg"></div>
+    <div style="flex:0 1 180px;"><label for="role">Rôle</label>
+      <select id="role" name="role"><option value="member">Membre</option>{% if member.role == 'owner' %}<option value="admin">Administrateur</option>{% endif %}</select></div>
+    <button class="btn" type="submit">Inviter</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Membres</h2>
+  <table><thead><tr><th>Nom</th><th class="hide-sm">Email</th><th>Rôle</th><th></th></tr></thead><tbody>
+  {% for m in members %}
+    <tr>
+      <td>{{ m.display_name or m.email.split('@')[0] }}</td>
+      <td class="hide-sm mono muted">{{ m.email }}</td>
+      <td>
+        {% if member.role == 'owner' and m.role != 'owner' %}
+        <form method="POST" action="/entreprise/{{ org.id }}/membres/{{ m.id }}/role" class="inline">
+          <select name="role" aria-label="Rôle de {{ m.email }}" data-autosubmit style="width:auto; padding:6px 8px; font-size:12px;">
+            <option value="member" {% if m.role == 'member' %}selected{% endif %}>Membre</option>
+            <option value="admin" {% if m.role == 'admin' %}selected{% endif %}>Administrateur</option>
+          </select>
+        </form>
+        {% else %}<span class="pill {% if m.role == 'owner' %}accent{% endif %}">{{ role_labels[m.role] }}</span>{% endif %}
+      </td>
+      <td style="text-align:right;">
+        {% if m.role != 'owner' and (m.id == session.user_id or member.role == 'owner' or (member.role == 'admin' and m.role == 'member')) %}
+        <form method="POST" action="/entreprise/{{ org.id }}/membres/{{ m.id }}/retirer" class="inline" data-confirm="{% if m.id == session.user_id %}Quitter l'organisation ?{% else %}Retirer {{ m.email }} de l'organisation ?{% endif %}">
+          <button class="btn small danger" type="submit">{% if m.id == session.user_id %}Quitter{% else %}Retirer{% endif %}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+
+{% if is_admin and invitations %}
+<section class="panel">
+  <h2>Invitations en attente</h2>
+  <table><tbody>
+  {% for i in invitations %}
+    <tr><td class="mono">{{ i.email }}</td><td><span class="pill">{{ role_labels[i.role] }}</span></td><td class="muted hide-sm" style="font-size:12px;">expire le {{ i.expires_at[:10] }}</td>
+      <td style="text-align:right;"><form method="POST" action="/entreprise/{{ org.id }}/invitations/{{ i.id }}/annuler" class="inline"><button class="btn small ghost" type="submit">Annuler</button></form></td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ #}
+{% elif tab == 'cles' and is_admin %}
+{% if new_key %}
+<div class="panel" style="border-color:var(--accent);">
+  <h2>Clé « {{ new_key_name }} » créée</h2>
+  <p class="desc"><strong>Copiez-la maintenant : elle ne sera plus jamais affichée.</strong> FishGuard n'en garde qu'une empreinte. Si vous la perdez, révoquez-la et créez-en une autre.</p>
+  <div class="secret"><code id="newKey">{{ new_key }}</code><button class="btn small ghost" type="button" data-copy="newKey">Copier</button></div>
+</div>
+{% endif %}
+
+<section class="panel">
+  <h2>Créer une clé API</h2>
+  <p class="desc">Pour intégrer FishGuard à vos outils : passerelle SMS, messagerie, application mobile, SIEM. Envoyez la clé dans l'en-tête <span class="mono">X-API-Key</span> vers <span class="mono">POST /api/analyze</span>. Chaque appel est compté dans le quota de votre palier ({{ format_limit(quota) }} / mois).
+  {% if plan.max_api_keys %}Clés actives : {{ active_keys }} / {{ plan.max_api_keys }}.{% endif %}</p>
+  <form method="POST" action="/entreprise/{{ org.id }}/cles/creer" class="row">
+    <div><label for="kname">Nom de la clé</label><input id="kname" name="name" maxlength="60" placeholder="ex. Passerelle SMS production" required></div>
+    <button class="btn" type="submit">Créer la clé</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Clés</h2>
+  {% if keys %}
+  <table><thead><tr><th>Nom</th><th>Début de la clé</th><th class="hide-sm">Dernière utilisation</th><th></th></tr></thead><tbody>
+  {% for k in keys %}
+    <tr {% if k.revoked_at %}style="opacity:.55;"{% endif %}>
+      <td>{{ k.name }}</td><td class="mono">{{ k.key_prefix }}…</td>
+      <td class="muted hide-sm" style="font-size:12px;">{{ k.last_used_at or "jamais" }}</td>
+      <td style="text-align:right;">
+        {% if k.revoked_at %}<span class="pill">révoquée</span>{% else %}
+        <form method="POST" action="/entreprise/{{ org.id }}/cles/{{ k.id }}/revoquer" class="inline" data-confirm="Révoquer « {{ k.name }} » ? Les outils qui l'utilisent cesseront de fonctionner.">
+          <button class="btn small danger" type="submit">Révoquer</button></form>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+  {% else %}<div class="empty">Aucune clé pour l'instant.</div>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Exemple d'appel</h2>
+<pre class="mono" style="white-space:pre-wrap; background:var(--panel-2); padding:14px; border-radius:10px; margin:0; overflow-wrap:anywhere;">curl -X POST https://fishguard.me/api/analyze \
+  -H "X-API-Key: fgo_…" -H "Content-Type: application/json" \
+  -d '{"text": "Votre compte Flooz sera bloqué, envoyez votre code PIN", "channel": "sms"}'</pre>
+  <p class="desc" style="margin:10px 0 0;">Réponse : <span class="mono">label</span> (PHISHING, SUSPECT, LEGITIME), <span class="mono">score</span>, <span class="mono">reasons</span>. Les en-têtes <span class="mono">X-FishGuard-Usage</span> et <span class="mono">X-FishGuard-Quota</span> indiquent votre consommation. Au-delà du quota : réponse 429.</p>
+</section>
+
+{# ------------------------------------------------------------------ #}
+{% elif tab == 'abonnement' %}
+{% if pending_request %}
+<div class="alert ok">Demande de passage au palier <strong>{{ plans[pending_request.requested_plan].name }}</strong> en cours de traitement (envoyée le {{ pending_request.created_at[:10] }}). Nous vous contactons au {{ pending_request.contact_phone }}.</div>
+{% endif %}
+<div class="plans">
+  {% for code in plan_order %}{% set p = plans[code] %}
+  <div class="plan {% if code == org.plan %}current{% endif %}">
+    <h3>{{ p.name }}</h3>
+    <div class="muted" style="font-size:12px; margin-top:4px;">{{ p.tagline }}</div>
+    <div class="price">{{ format_price(p) }}</div>
+    <ul>{% for f in p.features %}<li>{{ f }}</li>{% endfor %}</ul>
+    <div class="spacer" style="min-height:14px;"></div>
+    {% if code == org.plan %}<span class="pill accent" style="align-self:flex-start;">Palier actuel</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% if is_admin %}
+<section class="panel" style="margin-top:18px;">
+  <h2>Changer de palier</h2>
+  <p class="desc">Choisissez le palier : l'équipe FishGuard vous rappelle pour finaliser le paiement (Mobile Money ou virement) et active le palier dans la journée.</p>
+  <form method="POST" action="/entreprise/{{ org.id }}/abonnement/demande">
+    <div class="row">
+      <div><label for="plan">Palier souhaité</label>
+        <select id="plan" name="plan">{% for code in plan_order %}{% if code != org.plan %}<option value="{{ code }}">{{ plans[code].name }} — {{ format_price(plans[code]) }}</option>{% endif %}{% endfor %}</select></div>
+      <div><label for="phone">Téléphone (WhatsApp / Mobile Money)</label><input id="phone" name="contact_phone" required placeholder="+228 90 00 00 00" value="{{ org.contact_phone or '' }}"></div>
+    </div>
+    <label for="msg">Message (facultatif)</label>
+    <textarea id="msg" name="message" maxlength="1000" placeholder="Nombre d'employés, besoins particuliers…"></textarea>
+    <button class="btn" type="submit" style="margin-top:14px;">Envoyer la demande</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.dataset.copy).textContent;
+      navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copié ✓'; });
+    });
+  });
+  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+  });
+  document.querySelectorAll('select[data-autosubmit]').forEach(function (s) {
+    s.addEventListener('change', function () { s.form.submit(); });
+  });
+</script>
+{% endblock %}

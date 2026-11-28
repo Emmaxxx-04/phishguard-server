@@ -19,6 +19,7 @@ Projet réalisé dans le cadre de la compétition **JPOPE 2026** (iP Net Institu
 - [Configuration](#configuration)
 - [Structure du projet](#structure-du-projet)
 - [API](#api)
+- [Espace Entreprise](#espace-entreprise)
 - [Clients (extension, mobile, Outlook)](#clients)
 - [Tests](#tests)
 - [Feuille de route](#feuille-de-route)
@@ -98,6 +99,10 @@ IMAP_POLL_SECONDS=15
 # Enrichissement Threat Intelligence (optionnel)
 VIRUSTOTAL_API_KEY=
 URLSCAN_API_KEY=
+
+# Offre entreprise
+ADMIN_EMAILS=moi@exemple.com          # comptes qui valident les paliers (/admin/entreprises)
+SALES_EMAIL=ventes@exemple.com        # reçoit les demandes d'abonnement (défaut : SMTP_USER)
 ```
 
 - Clé VirusTotal gratuite : https://www.virustotal.com/gui/join-us
@@ -137,6 +142,18 @@ phishguard-server/
 | `/api/feedback` | POST | Correction manuelle d'une analyse |
 | `/api/threat-intel` | POST | Enrichissement VirusTotal à la demande |
 | `/api/urlscan` | POST | Enrichissement URLScan.io à la demande |
+| `/api/org/usage` | GET | Consommation du mois d'une clé d'organisation (`fgo_…`) |
+
+## Espace Entreprise
+
+Dans la même application (`/entreprise`), une organisation (banque, IMF, PME, école) :
+
+- invite ses membres par email (rôles propriétaire, administrateur, membre) ;
+- voit le tableau de bord des menaces de son équipe sur 30 jours (comptages, canaux, domaines piégés), **jamais le contenu des messages** ;
+- crée des clés API `fgo_…` (stockées hachées, affichées une seule fois) pour brancher FishGuard sur sa passerelle SMS, sa messagerie ou son SIEM. Chaque appel est compté ; au-delà du quota du palier, l'API répond `429`. Les en-têtes `X-FishGuard-Usage` et `X-FishGuard-Quota` indiquent la consommation ;
+- demande un changement de palier ; l'équipe FishGuard encaisse (Mobile Money ou virement) puis active le palier dans `/admin/entreprises`.
+
+Les paliers (Corail, Silure, Caviar, Enterprise), leurs quotas et leurs prix sont regroupés dans `plans.py`.
 
 ## Clients
 

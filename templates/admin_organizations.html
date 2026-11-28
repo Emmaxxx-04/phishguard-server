@@ -1,0 +1,36 @@
+{% extends "_org_base.html" %}
+{% block title %}Administration des organisations{% endblock %}
+{% block content %}
+<h1>Organisations clientes</h1>
+<p class="lead">Activez un palier une fois le paiement reçu.</p>
+
+<section class="panel">
+  <h2>Demandes en attente ({{ requests|length }})</h2>
+  {% if requests %}
+  <table><thead><tr><th>Organisation</th><th>Demande</th><th>Contact</th><th>Message</th><th></th></tr></thead><tbody>
+  {% for r in requests %}
+    <tr>
+      <td>{{ r.org_name }}<div class="muted" style="font-size:11px;">#{{ r.org_id }} · actuel : {{ plans[r.current_plan].name }}</div></td>
+      <td><span class="pill accent">{{ plans[r.requested_plan].name }}</span><div class="muted" style="font-size:11px;">{{ r.created_at }}</div></td>
+      <td class="mono">{{ r.contact_phone }}<div class="muted">{{ r.requester }}</div></td>
+      <td style="font-size:12px; max-width:260px;">{{ r.message or "—" }}</td>
+      <td><form method="POST" action="/admin/entreprises/{{ r.org_id }}/palier"><input type="hidden" name="plan" value="{{ r.requested_plan }}"><button class="btn small" type="submit">Activer</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+  {% else %}<div class="empty">Aucune demande.</div>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Toutes les organisations ({{ orgs|length }})</h2>
+  <table><thead><tr><th>Nom</th><th>Membres</th><th>API ce mois</th><th>Palier</th></tr></thead><tbody>
+  {% for o in orgs %}
+    <tr><td>{{ o.name }}<div class="muted" style="font-size:11px;">#{{ o.id }} · créée le {{ (o.created_at or '')[:10] }}</div></td>
+      <td class="mono">{{ o.members }}</td><td class="mono">{{ o.usage or 0 }}</td>
+      <td><form method="POST" action="/admin/entreprises/{{ o.id }}/palier" class="row" style="gap:6px;">
+        <select name="plan" style="width:auto;">{% for c in plan_order %}<option value="{{ c }}" {% if c == o.plan %}selected{% endif %}>{{ plans[c].name }}</option>{% endfor %}</select>
+        <button class="btn small ghost" type="submit">Appliquer</button></form></td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

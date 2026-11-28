@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 import psycopg2
 import psycopg2.extras
-from flask import Flask, request, jsonify, render_template, send_from_directory, session, redirect, url_for
+from flask import Flask, request, jsonify, render_template, send_from_directory, session, redirect, url_for, g
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -27,6 +27,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from analyzer import PhishingAnalyzer
 from security import RateLimiter, safe_next_url, client_ip, is_same_origin
+from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
 from pypdf import PdfReader
@@ -529,6 +530,9 @@ def init_db():
         if "user_id" not in cols:
             conn.execute("ALTER TABLE analyses ADD COLUMN user_id INTEGER")
 
+        # Espace entreprise (organisations, membres, cles API, quotas)
+        init_org_tables(conn)
+
         conn.commit()
         conn.close()
 
@@ -553,8 +557,8 @@ def get_user_id_from_api_key():
     l'application mobile, qui n'ont pas de session de connexion (cookie).
     Cle attendue dans l'en-tete HTTP 'X-API-Key'."""
     api_key = request.headers.get("X-API-Key")
-    if not api_key:
-        return None
+    if not api_key or api_key.startswith(ORG_KEY_PREFIX):
+        return None  # les cles d'organisation sont gerees par api_key_or_login_required
     with DB_LOCK:
         conn = get_db()
         row = conn.execute("SELECT id FROM users WHERE api_key = ?", (api_key,)).fetchone()
@@ -577,21 +581,53 @@ def api_key_or_login_required(view):
     qui n'ont pas de session navigateur."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if resolve_current_user_id() is None:
-            return jsonify({"error": "authentification requise (session ou cle API)"}), 401
-        return view(*args, **kwargs)
+        if resolve_current_user_id() is not None:
+            return view(*args, **kwargs)
+
+        # Cle API d'organisation (offre entreprise) : chaque appel est compte
+        # et plafonne selon le palier de l'organisation.
+        api_key = request.headers.get("X-API-Key", "")
+        if api_key.startswith(ORG_KEY_PREFIX):
+            conn = get_db()
+            try:
+                org, key = resolve_org_key(conn, api_key)
+                if org:
+                    allowed, used, quota = consume_quota(conn, org, key["id"])
+                    if not allowed:
+                        return jsonify({
+                            "error": "quota mensuel atteint pour votre palier",
+                            "used": used, "quota": quota,
+                            "upgrade": f"{APP_BASE_URL}/entreprise/{org['id']}?onglet=abonnement",
+                        }), 429
+                    g.org_id = org["id"]
+                    g.org_quota = (used, quota)
+                    return view(*args, **kwargs)
+            finally:
+                conn.close()
+
+        return jsonify({"error": "authentification requise (session ou cle API)"}), 401
     return wrapped
+
+
+@app.after_request
+def _org_quota_headers(response):
+    quota_info = g.get("org_quota")
+    if quota_info:
+        used, quota = quota_info
+        response.headers["X-FishGuard-Usage"] = str(used)
+        response.headers["X-FishGuard-Quota"] = "illimite" if quota is None else str(quota)
+    return response
 
 
 def save_analysis(result, user_id=None):
     with DB_LOCK:
         conn = get_db()
         cur = conn.execute(
-            "INSERT INTO analyses (channel, sender, text, score, label, reasons, timestamp, user_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO analyses (channel, sender, text, score, label, reasons, timestamp, user_id, org_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
             (result["channel"], result.get("sender", "inconnu"), result["text"],
              result["score"], result["label"], "|||".join(result["reasons"]),
-             result["timestamp"], user_id)
+             result["timestamp"], user_id, g.get("org_id"))
         )
         analysis_id = cur.lastrowid
 
@@ -2236,6 +2272,25 @@ def _start_background_threads():
     t = threading.Thread(target=imap_poll_loop, daemon=True)
     t.start()
 
+
+# Espace entreprise (offre B2B) : console /entreprise, administration /admin/entreprises
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+app.config["FISHGUARD_SALES_EMAIL"] = os.getenv("SALES_EMAIL") or SMTP_USER
+
+
+def _is_fishguard_admin():
+    """Administrateur FishGuard : emails listes dans ADMIN_EMAILS, ou a defaut
+    le tout premier compte cree (comportement historique de /admin/users)."""
+    if ADMIN_EMAILS:
+        return (session.get("user_email") or "").lower() in ADMIN_EMAILS
+    return session.get("user_id") == 1
+
+
+register_organizations(
+    app, get_db=get_db, login_required=login_required, send_email=send_email,
+    base_url=lambda: APP_BASE_URL, is_admin=_is_fishguard_admin,
+    limiter=RateLimiter(limit=30, window=60 * 60),
+)
 
 _start_background_threads()
 
