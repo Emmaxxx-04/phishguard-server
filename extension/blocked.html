@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Site bloqué — FishGuard</title>
+<style>
+  :root{
+    --bg:#0A0F1E; --panel:#121B2E; --panel-2:#182642; --line:#233150;
+    --text:#E7ECF6; --muted:#7C8AA8; --danger:#FF5470; --accent:#5B8CFF; --accent-2:#4FD1FF;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; min-height:100vh; font-family:'Segoe UI',Inter,sans-serif; color:var(--text);
+    background:
+      radial-gradient(1100px 620px at 12% -8%, rgba(255,84,112,0.12), transparent 60%),
+      linear-gradient(180deg, var(--bg) 0%, #060910 100%);
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .card{
+    max-width:520px; width:100%; background:var(--panel); border:1px solid var(--danger);
+    border-radius:16px; padding:38px 36px; text-align:center; box-shadow:0 20px 60px -20px rgba(255,84,112,0.25);
+  }
+  .icon{font-size:44px; margin-bottom:6px;}
+  h1{font-size:21px; margin:0 0 10px; color:var(--danger);}
+  .site{
+    font-family:monospace; font-size:13px; background:var(--panel-2); border:1px solid var(--line);
+    border-radius:8px; padding:9px 12px; word-break:break-all; margin:16px 0; color:var(--muted);
+  }
+  .score{font-size:15px; margin:16px 0; line-height:1.6;}
+  .score strong{color:var(--danger); font-size:20px;}
+  ul{text-align:left; margin:16px 0; padding-left:20px; font-size:13.5px; color:var(--muted); line-height:1.7;}
+  .note{
+    font-size:12.5px; color:var(--muted); background:var(--panel-2); border-radius:8px;
+    padding:12px 14px; margin-top:20px; text-align:left; line-height:1.6;
+  }
+  button{
+    margin-top:22px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#07101F;
+    border:none; border-radius:9px; padding:12px 28px; font-weight:700; font-size:14px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🎣⚠️</div>
+    <h1>FishGuard a bloqué ce site</h1>
+    <p>Le comportement de cette page correspondait à une tentative de phishing active.</p>
+    <div class="site" id="siteUrl">—</div>
+    <div class="score">Score de risque final : <strong id="scoreValue">—</strong></div>
+    <ul id="reasonsList"></ul>
+    <div class="note">
+      Par précaution, les cookies de ce site ont été effacés sur cet appareil — si vous y étiez connecté,
+      votre session a été fermée. Ne retournez pas sur ce site et ne ressaisissez vos identifiants nulle part
+      tant que vous n'êtes pas certain qu'il s'agit du bon domaine officiel.
+    </div>
+    <button id="closeBtn" type="button">Fermer cet onglet</button>
+  </div>
+  <script src="blocked.js"></script>
+</body>
+</html>

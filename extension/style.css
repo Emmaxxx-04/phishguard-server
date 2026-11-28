@@ -1,0 +1,136 @@
+.phishguard-banner {
+  margin: 12px 20px;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  font-size: 13px;
+  border: 1px solid;
+}
+
+.phishguard-PHISHING {
+  background: #2a1620;
+  border-color: #ff5470;
+  color: #ffd7de;
+}
+.phishguard-SUSPECT {
+  background: #2a2416;
+  border-color: #ffb454;
+  color: #ffe7c2;
+}
+.phishguard-LEGITIME {
+  background: #16241f;
+  border-color: #34d399;
+  color: #c8f5e4;
+}
+
+.phishguard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.phishguard-badge {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-size: 12px;
+}
+
+.phishguard-brand {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.phishguard-reasons {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.phishguard-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(11, 18, 32, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+}
+
+.phishguard-modal {
+  background: #121B2E;
+  border: 1px solid #FF5470;
+  border-radius: 14px;
+  padding: 26px 28px;
+  max-width: 440px;
+  width: 90%;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.phishguard-modal-title {
+  color: #FF5470;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.phishguard-modal-url {
+  background: #182642;
+  color: #7C8AA8;
+  font-family: monospace;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  word-break: break-all;
+  margin-bottom: 14px;
+}
+
+.phishguard-modal-text {
+  color: #E7ECF6;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.phishguard-modal-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.phishguard-btn {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.phishguard-btn-cancel {
+  background: #34D399;
+  color: #0B1220;
+}
+
+.phishguard-btn-danger {
+  background: transparent;
+  border: 1px solid #FF5470;
+  color: #FF5470;
+}
+
+.phishguard-modal .phishguard-reasons {
+  margin-top: 8px;
+}
+
+.phishguard-chip {
+  display: inline-block;
+  margin: 4px 0 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 600 11px/1.6 "Segoe UI", Roboto, Arial, sans-serif;
+  cursor: help;
+  border: 1px solid;
+}
+.phishguard-chip-PHISHING { background: #2a1620; border-color: #ff5470; color: #ffd7de; }
+.phishguard-chip-SUSPECT { background: #2a2416; border-color: #ffb454; color: #ffe7c2; }

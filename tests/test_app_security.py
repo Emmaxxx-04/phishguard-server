@@ -93,3 +93,34 @@ def test_cle_api_valide_acceptee(client, user):
     res = client.post("/api/analyze", headers={"X-API-Key": api_key},
                       json={"text": "Bonjour, rendez-vous demain.", "channel": "sms"})
     assert res.status_code == 200
+
+
+def _analyze_page(client, api_key, **payload):
+    res = client.post("/api/analyze-page", headers={"X-API-Key": api_key}, json=payload)
+    assert res.status_code == 200, res.data
+    return res.get_json()
+
+
+def test_page_v11_signaux_sans_texte(client, user, app_module):
+    _, _, api_key = user
+    body = _analyze_page(client, api_key, url="https://tmoney-verif-compte.xyz/login?token=SECRET123",
+                         signals=["otp_field", "password_field", "credential_request", "mobile_money"])
+    assert body["label"] == "PHISHING"
+    conn = app_module.get_db()
+    row = conn.execute("SELECT text FROM analyses WHERE id = ?", (body["id"],)).fetchone()
+    conn.close()
+    # Les parametres de l'URL (jetons...) ne sont jamais conserves
+    assert row["text"] == "https://tmoney-verif-compte.xyz/login"
+
+
+def test_page_legitime_avec_formulaire_reste_calme(client, user):
+    _, _, api_key = user
+    body = _analyze_page(client, api_key, url="https://banque-exemple.tg/connexion",
+                         signals=["password_field", "phone_field"])
+    assert body["label"] == "LEGITIME"
+
+
+def test_signaux_inconnus_ignores(client, user):
+    _, _, api_key = user
+    body = _analyze_page(client, api_key, url="https://site-exemple.tg/", signals=["<script>", "x" * 500])
+    assert body["label"] == "LEGITIME"

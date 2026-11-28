@@ -15,6 +15,7 @@ import email
 from email.header import decode_header
 from datetime import datetime, timedelta
 from functools import wraps
+from urllib.parse import urlparse
 
 import psycopg2
 import psycopg2.extras
@@ -1963,45 +1964,89 @@ def api_analyze_attachment():
     return jsonify(result)
 
 
+# Signaux calcules LOCALEMENT par l'extension v1.1+ (extension/lib/rules.js).
+# Le navigateur n'envoie que ces codes, jamais le texte de la page.
+# Valeurs : (bonus, raison, exige_un_domaine_deja_suspect)
+PAGE_SIGNAL_BONUSES = {
+    "password_field": (0.20, "Formulaire de mot de passe sur un domaine suspect", True),
+    "card_field": (0.25, "Formulaire de carte bancaire sur un domaine suspect", True),
+    "phone_field": (0.15, "Collecte de numero de telephone sur un domaine suspect", True),
+    "credential_request": (0.20, "La page demande un code secret, un PIN, un OTP ou des donnees bancaires", False),
+    "urgency": (0.10, "Langage d'urgence ou menace de blocage de compte", False),
+    "reward_scam": (0.15, "Promesse de gain ou de pret trop belle pour etre vraie", False),
+    "wrong_transfer": (0.15, "Scenario du transfert Mobile Money envoye par erreur", False),
+    "business_scam": (0.10, "Formulation typique d'arnaque au virement ou a la facture", False),
+    "job_scam": (0.10, "Offre d'emploi ou de gain facile suspecte", False),
+    "mobile_money": (0.10, "Page Mobile Money demandant une saisie sensible", False),
+}
+DOMAIN_SUSPICION_THRESHOLD = 0.20
+
+
+def _strip_url_params(url):
+    """Retire parametres et fragment (jetons, emails, identifiants de recherche)."""
+    try:
+        p = urlparse(url)
+        if p.scheme in ("http", "https") and p.netloc:
+            return f"{p.scheme}://{p.netloc}{p.path}"
+    except ValueError:
+        pass
+    return url.split("?", 1)[0].split("#", 1)[0]
+
+
 @app.route("/api/analyze-page", methods=["POST"])
 @api_key_or_login_required
 def api_analyze_page():
     """Analyse continue d'une page web en cours de navigation (pas un simple lien
-    clique) : combine l'analyse texte/URL habituelle avec des signaux structurels
-    (champ mot de passe, champ OTP/PIN) que seul le navigateur peut observer.
-    Concu pour etre appele plusieurs fois pendant qu'un utilisateur navigue sur
-    un meme site, afin de detecter une attaque qui se revele progressivement
-    (le formulaire de phishing n'apparait parfois qu'apres plusieurs clics)."""
-    data = request.get_json(force=True)
-    url = data.get("url", "").strip()
-    visible_text = (data.get("visible_text") or "")[:5000]
-    has_password_field = bool(data.get("has_password_field"))
-    has_otp_field = bool(data.get("has_otp_field"))
-    has_phone_field = bool(data.get("has_phone_field"))
+    clique) : combine l'analyse forensique du domaine avec des signaux que seul
+    le navigateur peut observer (champ mot de passe, champ OTP/PIN, formulations
+    typiques du phishing).
 
+    Extension v1.1+ : envoie `signals` (liste de codes calcules localement, voir
+    PAGE_SIGNAL_BONUSES) et jamais le texte de la page.
+    Extension v1.0 : envoie encore `visible_text` + des booleens ; le texte est
+    utilise pour l'analyse puis jete, jamais enregistre."""
+    data = request.get_json(force=True)
+    url = _strip_url_params((data.get("url") or "").strip())
     if not url:
         return jsonify({"error": "url manquante"}), 400
 
-    combined_text = f"{url}\n{visible_text}"
-    result = analyzer.analyze(combined_text, channel="web-page")
+    if "signals" in data:
+        signals = {s for s in (data.get("signals") or []) if s in PAGE_SIGNAL_BONUSES or s == "otp_field"}
+        result = analyzer.analyze(url, channel="web-page", url_only=True)
+    else:
+        visible_text = (data.get("visible_text") or "")[:5000]
+        signals = set()
+        if data.get("has_password_field"):
+            signals.add("password_field")
+        if data.get("has_otp_field"):
+            signals.add("otp_field")
+        if data.get("has_phone_field"):
+            signals.add("phone_field")
+        result = analyzer.analyze(f"{url}\n{visible_text}", channel="web-page")
 
-    # Bonus structurels : un champ de mot de passe ou de code OTP sur une page
-    # deja un minimum suspecte (typosquat, urgence...) est un signal fort et
-    # tres specifique de phishing actif - c'est precisement ce qui permet au
-    # score de grimper au fil de la navigation, meme si la premiere page visitee
-    # semblait anodine.
+    domain_score = result["score"]
+    domain_suspect = domain_score >= DOMAIN_SUSPICION_THRESHOLD
     bonus = 0.0
-    if has_password_field and result["score"] >= 0.20:
-        bonus += 0.20
-        result["reasons"].append("Formulaire de mot de passe detecte sur une page deja suspecte")
-    if has_otp_field:
-        bonus += 0.30
-        result["reasons"].append("Champ de code OTP/PIN detecte sur la page — signe tres specifique de phishing Mobile Money")
-    if has_phone_field and result["score"] >= 0.20:
-        bonus += 0.15
-        result["reasons"].append("Champ de collecte de numero de telephone detecte sur une page deja suspecte")
 
-    final_score = round(min(result["score"] + bonus, 1.0), 2)
+    # Un champ OTP/PIN est tres specifique du phishing Mobile Money, mais les
+    # vraies banques en utilisent aussi : poids fort seulement si le domaine
+    # est deja suspect.
+    if "otp_field" in signals:
+        bonus += 0.30 if domain_suspect else 0.15
+        result["reasons"].append("Champ de code OTP/PIN detecte sur la page")
+
+    for signal in sorted(signals):
+        if signal not in PAGE_SIGNAL_BONUSES:
+            continue
+        value, reason, needs_suspect_domain = PAGE_SIGNAL_BONUSES[signal]
+        if needs_suspect_domain and not domain_suspect:
+            continue
+        if signal == "mobile_money" and not ({"otp_field", "password_field"} & signals):
+            continue
+        bonus += value
+        result["reasons"].append(reason)
+
+    final_score = round(min(domain_score + bonus, 1.0), 2)
     result["score"] = final_score
     if final_score >= 0.55:
         result["label"] = "PHISHING"
@@ -2009,14 +2054,14 @@ def api_analyze_page():
         result["label"] = "SUSPECT"
     else:
         result["label"] = "LEGITIME"
+    if len(result["reasons"]) > 1 and result["reasons"][0] == "Aucun indicateur de risque detecte":
+        result["reasons"].pop(0)
 
     result["sender"] = url
     result["timestamp"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Vie privee : le texte visible de la page sert a l'analyse mais n'est
-    # JAMAIS conserve (il peut contenir des mails, soldes bancaires, messages
-    # prives...). Seule l'URL est enregistree, et on ne renvoie pas le texte
-    # au client.
+    # Vie privee : seule l'URL (sans parametres) est enregistree, jamais le
+    # texte de la page, et le texte n'est pas renvoye au client.
     result["text"] = url
     analysis_id = save_analysis(result, user_id=resolve_current_user_id())
     result["id"] = analysis_id
