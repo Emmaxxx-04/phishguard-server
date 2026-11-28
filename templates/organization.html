@@ -34,7 +34,7 @@
   <section class="panel">
     <h2>Consommation de l'API ce mois-ci</h2>
     <p class="desc">Analyses faites avec les clés API de l'organisation.</p>
-    <div style="font-family:'Fraunces',serif; font-size:22px;">{{ format_limit(usage) }} <span class="muted" style="font-size:14px;">/ {{ format_limit(quota) }}</span></div>
+    <div style="font-family:'Bricolage Grotesque',sans-serif; font-size:22px;">{{ format_limit(usage) }} <span class="muted" style="font-size:14px;">/ {{ format_limit(quota) }}</span></div>
     {% if quota %}{% set pct = (usage * 100 / quota) | round(0, 'floor') %}
     <div class="bar {% if pct >= 90 %}over{% endif %}"><span style="width:{{ [pct, 100]|min }}%"></span></div>
     {% if pct >= 80 %}<p class="muted" style="font-size:12px;">Vous approchez de la limite de votre palier. <a href="?onglet=abonnement">Voir les paliers</a></p>{% endif %}
