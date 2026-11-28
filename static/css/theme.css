@@ -69,3 +69,50 @@ button:not(:disabled):active, .btn:active, .nav-btn:active{transform:translateY(
 .feed-item.is-new{animation:fg-verdict .55s cubic-bezier(.2,.8,.2,1) both}
 .feed-item.is-new .badge{display:inline-block; animation:fg-pop .5s .15s cubic-bezier(.3,1.6,.5,1) both}
 .result.show{animation:fg-verdict .5s cubic-bezier(.2,.8,.2,1) both}
+
+/* ---------- Tableau de bord : tuiles colorees (comme la maquette) ---------- */
+.stat-card{border:none !important; border-radius:18px !important; background:var(--stat-accent, var(--accent)) !important; color:#0F1030; backdrop-filter:none}
+.stat-card .stat-value{color:#0F1030 !important; font-weight:800; letter-spacing:-.03em}
+.stat-card .stat-label{color:rgba(15,16,48,.78) !important}
+.stat-card .stat-icon{stroke:#0F1030; color:#0F1030; opacity:.8}
+.stat-card .shared-badge{color:#0F1030; background:rgba(255,255,255,.45); border-color:rgba(15,16,48,.25)}
+.stat-card.stat-bump{box-shadow:0 0 0 3px var(--bg), 0 0 0 5px var(--stat-accent, var(--accent))}
+[data-theme="light"] .stat-card .stat-value, [data-theme="light"] .stat-card .stat-label{color:#fff !important}
+[data-theme="light"] .stat-card .stat-icon{stroke:#fff; color:#fff}
+[data-theme="light"] .stat-card .shared-badge{color:#fff; background:rgba(0,0,0,.18); border-color:rgba(255,255,255,.4)}
+
+/* ---------- Tableau de bord : sonar des menaces ---------- */
+.sonar-row{max-width:1200px; margin:0 auto; padding:22px 40px 0; position:relative; z-index:1}
+@media(max-width:860px){ .sonar-row{padding:22px 20px 0} }
+.sonar-panel{display:grid; grid-template-columns:minmax(200px, 300px) 1fr; gap:28px; align-items:center;
+  background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:22px 24px; box-shadow:var(--shadow-soft)}
+.sonar-panel > *{min-width:0}
+@media(max-width:760px){ .sonar-panel{grid-template-columns:1fr} }
+.sonar-radar{width:100%; max-width:300px; aspect-ratio:1; justify-self:center; border-radius:50%; position:relative; overflow:hidden;
+  background:repeating-radial-gradient(circle, transparent 0 18%, rgba(79,224,194,.22) 18% calc(18% + 1px)), radial-gradient(circle, var(--panel-2), var(--bg) 72%);
+  border:2px solid var(--line); box-shadow:0 0 0 6px rgba(255,197,61,.10), 0 0 60px -14px rgba(79,224,194,.35)}
+.sonar-radar::before{content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent 49.8%, rgba(79,224,194,.18) 50%, transparent 50.2%), linear-gradient(0deg, transparent 49.8%, rgba(79,224,194,.18) 50%, transparent 50.2%)}
+.sonar-sweep{position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 0deg, rgba(79,224,194,.5), rgba(79,224,194,0) 70deg, transparent 360deg); animation:fg-spin 4s linear infinite; will-change:transform}
+@keyframes fg-spin{to{transform:rotate(360deg)}}
+.sonar-blip{position:absolute; width:11px; height:11px; margin:-5.5px 0 0 -5.5px; border-radius:50%; background:var(--piment); border:2px solid var(--bg); opacity:.3; animation:fg-echo 4s linear infinite; cursor:default}
+.sonar-blip.warn{background:var(--warn)}
+.sonar-blip span{position:absolute; left:14px; top:-5px; font:600 10.5px var(--f-mono); color:var(--text); white-space:nowrap; opacity:.85; pointer-events:none}
+@keyframes fg-echo{0%{opacity:1; transform:scale(1.5); box-shadow:0 0 0 0 rgba(255,90,60,.6)} 30%{box-shadow:0 0 0 12px rgba(255,90,60,0)} 100%{opacity:.3; transform:scale(1)}}
+.sonar-radar.paused .sonar-sweep, .sonar-radar.paused .sonar-blip{animation-play-state:paused}
+.sonar-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.sonar-head h3{font-family:var(--f-display); font-size:20px; font-weight:800; margin:0; letter-spacing:-.02em}
+.sonar-live{font:600 10.5px var(--f-mono); color:var(--lagon); border:1px solid rgba(79,224,194,.45); padding:2px 8px; border-radius:999px; animation:fg-blink 1.6s steps(2) infinite}
+@keyframes fg-blink{50%{opacity:.4}}
+.sonar-desc{color:var(--muted); font-size:13.5px; margin:6px 0 14px}
+.sonar-feed{display:flex; flex-direction:column; gap:7px}
+.sonar-item{display:flex; gap:10px; align-items:center; padding:8px 14px; background:rgba(255,90,60,.12); border-radius:999px; font-size:13.5px; min-width:0}
+.sonar-item.warn{background:rgba(255,176,32,.12)}
+.sonar-item.ok{background:rgba(79,224,194,.10)}
+.sonar-item.is-new{animation:fg-verdict .55s cubic-bezier(.2,.8,.2,1) both}
+.sonar-item time{font:500 11px var(--f-mono); color:var(--muted); flex:0 0 auto}
+.sonar-item span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+.sonar-item b{flex:0 0 auto; margin-left:auto; font:800 10.5px var(--f-display); background:var(--piment); color:#fff; padding:3px 9px; border-radius:999px}
+.sonar-item.warn b{background:var(--warn); color:#0F1030}
+.sonar-item.ok b{background:var(--lagon); color:#0F1030}
+.sonar-empty{color:var(--muted-dim); font:400 12.5px var(--f-mono); padding:10px 0}
+.sonar-blip.left span{left:auto; right:14px}
