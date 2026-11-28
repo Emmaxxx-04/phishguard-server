@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+*.db
+server.log
+data/feedback.csv
+extension/*.zip
+node_modules/
+fishguard-mobile/.gradle/
+fishguard-mobile/build/
+fishguard-mobile/app/build/
+fishguard-mobile/local.properties

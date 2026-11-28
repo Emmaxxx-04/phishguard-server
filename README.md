@@ -149,16 +149,20 @@ Le code de ces clients se trouve dans des dossiers séparés du projet complet (
 
 ## Tests
 
-Le moteur est testé systématiquement à chaque modification :
+Les tests automatiques (moteur d'analyse + sécurité de l'application) tournent à chaque pull request via GitHub Actions (`.github/workflows/tests.yml`). En local, il faut une base Postgres jetable :
 
 ```bash
-python -c "
-from analyzer import PhishingAnalyzer
-a = PhishingAnalyzer()
-r = a.analyze('Cher client, votre compte TMoney sera suspendu: http://tmoney-secure-verif.com', channel='test')
-print(r['label'], r['score'])
-"
+pip install -r requirements.txt -r requirements-dev.txt
+createdb fishguard_test
+DATABASE_URL=postgresql://postgres@localhost:5432/fishguard_test pytest -q
 ```
+
+## Sécurité et vie privée
+
+- En production (Render), `SECRET_KEY` est **obligatoire** : l'application refuse de démarrer sans elle.
+- Le texte des pages visitées, envoyé par l'extension pour l'analyse, n'est **jamais enregistré** : seule l'URL est conservée.
+- Connexion, inscription et mot de passe oublié sont limités en nombre de tentatives ; les requêtes modifiantes venant d'un autre site sont refusées (anti-CSRF) ; `?next=` n'accepte que des chemins internes.
+- L'enrichissement VirusTotal / URLScan exige un compte et est limité par utilisateur.
 
 Le jeu de données (`data/dataset.csv`) sert aussi de suite de non-régression : chaque exemple doit être correctement classé après toute modification du moteur.
 

@@ -25,6 +25,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from cryptography.fernet import Fernet, InvalidToken
 
 from analyzer import PhishingAnalyzer
+from security import RateLimiter, safe_next_url, client_ip, is_same_origin
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
 from pypdf import PdfReader
@@ -38,11 +39,77 @@ import io
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True, allow_headers=["Content-Type", "X-API-Key"])  # autorise l'extension Chrome (chrome-extension://...) a appeler l'API locale, y compris l'en-tete X-API-Key
-# Cle de signature des sessions (cookie de connexion). A definir en variable
-# d'environnement en production (SECRET_KEY) - sinon valeur de secours pour le dev local.
-_SECRET = os.getenv("SECRET_KEY", "dev-secret-key-a-changer-en-production")
+# CORS : les clients externes (extension, scripts de contenu sur Gmail/WhatsApp
+# Web..., app mobile) s'authentifient par cle API (en-tete X-API-Key), jamais
+# par cookie. On autorise donc toutes les origines MAIS sans credentials : un
+# site tiers ne peut pas lire une reponse obtenue avec le cookie de session
+# d'un utilisateur connecte. /api/my-key est exclu (appele uniquement par le
+# service worker de l'extension, qui n'est pas soumis au CORS).
+CORS(
+    app,
+    resources={r"/api/(?!my-key).*": {"origins": "*"}},
+    supports_credentials=False,
+    allow_headers=["Content-Type", "X-API-Key"],
+)
+
+# En production (Render definit RENDER=true), on detecte l'environnement pour
+# imposer une vraie SECRET_KEY et des cookies HTTPS uniquement.
+IS_PRODUCTION = bool(os.getenv("RENDER")) or os.getenv("FLASK_ENV") == "production"
+
+# Cle de signature des sessions (cookie de connexion). Une valeur par defaut
+# connue de tous permettrait de forger un cookie et de se connecter sur
+# n'importe quel compte : elle est donc refusee en production.
+_SECRET = os.getenv("SECRET_KEY")
+if not _SECRET:
+    if IS_PRODUCTION:
+        raise RuntimeError(
+            "SECRET_KEY manquante en production. Definis une valeur longue et "
+            "aleatoire (ex: python -c \"import secrets; print(secrets.token_hex(32))\") "
+            "dans les variables d'environnement Render."
+        )
+    print("[SECURITE] SECRET_KEY absente : cle de developpement utilisee (local uniquement).", flush=True)
+    _SECRET = "dev-secret-key-a-changer-en-production"
 app.secret_key = _SECRET
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+    MAX_CONTENT_LENGTH=25 * 1024 * 1024,
+)
+
+# Limiteurs de debit (memoire, un seul worker gunicorn - voir security.py)
+LOGIN_IP_LIMITER = RateLimiter(limit=20, window=15 * 60)
+LOGIN_EMAIL_LIMITER = RateLimiter(limit=8, window=15 * 60)
+REGISTER_LIMITER = RateLimiter(limit=10, window=60 * 60)
+PASSWORD_RESET_LIMITER = RateLimiter(limit=5, window=60 * 60)
+THREAT_INTEL_LIMITER = RateLimiter(limit=20, window=60 * 60)
+MIN_PASSWORD_LENGTH = 8
+
+
+@app.before_request
+def _csrf_origin_check():
+    """Anti-CSRF : une requete modifiante authentifiee par cookie doit venir
+    du site lui-meme. Les clients a cle API (extension, mobile) ne sont pas
+    concernes : un site tiers ne connait pas la cle."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.headers.get("X-API-Key"):
+        if not is_same_origin(request):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "origine de la requete refusee"}), 403
+            return "Origine de la requete refusee.", 403
+
+
+@app.after_request
+def _security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # Le complement Outlook est affiche dans une iframe d'Outlook : on ne
+    # bloque l'affichage en iframe que pour le reste du site (anti clickjacking).
+    if not request.path.startswith("/outlook-addin/"):
+        response.headers.setdefault("X-Frame-Options", "DENY")
+    if IS_PRODUCTION:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 analyzer = PhishingAnalyzer()
 
 # Cle de chiffrement des mots de passe IMAP stockes en base, derivee de SECRET_KEY
@@ -119,14 +186,6 @@ def send_email(to_addr, subject, body_text):
             "resultat": f"ECHEC - {type(e).__name__}: {e}",
         }
         return False
-
-
-@app.route("/debug/last-email")
-def debug_last_email():
-    """Page de diagnostic temporaire : affiche la derniere tentative d'envoi
-    d'email (succes ou erreur exacte), sans avoir besoin des logs Render.
-    A retirer une fois le bug resolu."""
-    return jsonify(_LAST_EMAIL_ATTEMPT)
 
 
 def create_email_token(user_id, purpose, hours_valid=24):
@@ -494,14 +553,11 @@ def get_user_id_from_api_key():
     Cle attendue dans l'en-tete HTTP 'X-API-Key'."""
     api_key = request.headers.get("X-API-Key")
     if not api_key:
-        print("[API KEY DIAGNOSTIC] Aucun en-tete X-API-Key recu du tout.", flush=True)
         return None
     with DB_LOCK:
         conn = get_db()
         row = conn.execute("SELECT id FROM users WHERE api_key = ?", (api_key,)).fetchone()
         conn.close()
-    masked = f"{api_key[:8]}...{api_key[-8:]} (longueur={len(api_key)})" if len(api_key) > 16 else f"'{api_key}' (longueur={len(api_key)})"
-    print(f"[API KEY DIAGNOSTIC] Cle recue: {masked} -> trouvee={bool(row)}", flush=True)
     return row["id"] if row else None
 
 
@@ -706,21 +762,29 @@ def login_page():
     email_addr = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
 
+    # Anti force brute : limite par IP et par compte cible
+    if not LOGIN_IP_LIMITER.hit(client_ip(request)) or not LOGIN_EMAIL_LIMITER.hit(email_addr):
+        return render_template(
+            "login.html",
+            error="Trop de tentatives de connexion. Réessayez dans 15 minutes."
+        ), 429
+
     with DB_LOCK:
         conn = get_db()
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email_addr,)).fetchone()
-        total_users = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
         conn.close()
-    print(f"[DB DIAGNOSTIC] [PID {os.getpid()}] Login tente email={email_addr} -> trouve={bool(row)} total_users_actuellement={total_users}", flush=True)
 
     if not row or not check_password_hash(row["password_hash"], password):
         return render_template("login.html", error="Email ou mot de passe incorrect."), 401
 
+    LOGIN_EMAIL_LIMITER.reset(email_addr)
+    session.clear()  # nouvelle session a chaque connexion (anti fixation de session)
+    session.permanent = True
     session["user_id"] = row["id"]
     session["user_email"] = row["email"]
     session["user_name"] = row["display_name"] or row["email"].split("@")[0]
 
-    next_url = request.args.get("next") or url_for("dashboard")
+    next_url = safe_next_url(request.args.get("next"), url_for("dashboard"))
     return redirect(next_url)
 
 
@@ -735,14 +799,15 @@ def register_page():
 
     if not email_addr or not password:
         return render_template("register.html", error="Email et mot de passe requis."), 400
-    if len(password) < 6:
-        return render_template("register.html", error="Le mot de passe doit faire au moins 6 caracteres."), 400
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return render_template("register.html", error=f"Le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caracteres."), 400
+    if not REGISTER_LIMITER.hit(client_ip(request)):
+        return render_template("register.html", error="Trop de comptes créés depuis cette connexion. Réessayez plus tard."), 429
 
     try:
         with DB_LOCK:
             conn = get_db()
             existing = conn.execute("SELECT id FROM users WHERE email = ?", (email_addr,)).fetchone()
-            print(f"[DB DIAGNOSTIC] [PID {os.getpid()}] Verification email={email_addr} -> existing={bool(existing)}", flush=True)
             if existing:
                 conn.close()
                 return render_template("register.html", error="Un compte existe deja avec cet email."), 400
@@ -765,15 +830,16 @@ def register_page():
                 conn.execute("UPDATE analyses SET user_id = ? WHERE user_id IS NULL", (user_id,))
 
             conn.commit()
-            print(f"[DB DIAGNOSTIC] [PID {os.getpid()}] Compte cree id={user_id} email={email_addr} - commit effectue.", flush=True)
             conn.close()
     except Exception as e:
-        print(f"[REGISTER] Echec de creation de compte pour {email_addr}: {e}")
+        print(f"[REGISTER] Echec de creation de compte: {type(e).__name__}: {e}")
         return render_template(
             "register.html",
             error="Une erreur technique est survenue. Réessayez dans quelques instants."
         ), 500
 
+    session.clear()
+    session.permanent = True
     session["user_id"] = user_id
     session["user_email"] = email_addr
     session["user_name"] = display_name or email_addr.split("@")[0]
@@ -805,6 +871,11 @@ def forgot_password_page():
         return render_template("forgot_password.html", sent=False, error=None)
 
     email_addr = request.form.get("email", "").strip().lower()
+    if not PASSWORD_RESET_LIMITER.hit(client_ip(request)):
+        return render_template(
+            "forgot_password.html", sent=False,
+            error="Trop de demandes. Réessayez dans une heure."
+        ), 429
     with DB_LOCK:
         conn = get_db()
         row = conn.execute("SELECT id FROM users WHERE email = ?", (email_addr,)).fetchone()
@@ -823,7 +894,7 @@ def reset_password_page(token):
         return render_template("reset_password.html", token=token, error=None)
 
     password = request.form.get("password", "")
-    if len(password) < 6:
+    if len(password) < MIN_PASSWORD_LENGTH:
         return render_template("reset_password.html", token=token,
                                 error="Le mot de passe doit faire au moins 6 caractères."), 400
 
@@ -963,7 +1034,7 @@ def change_password():
     new_password = request.form.get("new_password", "")
     confirm_password = request.form.get("confirm_password", "")
 
-    if len(new_password) < 6:
+    if len(new_password) < MIN_PASSWORD_LENGTH:
         return _settings_with_error("Le nouveau mot de passe doit contenir au moins 6 caracteres.")
     if new_password != confirm_password:
         return _settings_with_error("Les deux mots de passe ne correspondent pas.")
@@ -1126,6 +1197,7 @@ def contact_page():
 
 
 @app.route("/api/threat-intel", methods=["POST"])
+@api_key_or_login_required
 def api_threat_intel():
     """Enrichissement a la demande via VirusTotal. N'est jamais appele
     automatiquement dans le flux d'analyse principal (limite de 4 req/min
@@ -1134,11 +1206,14 @@ def api_threat_intel():
     url = data.get("url", "").strip()
     if not url:
         return jsonify({"error": "url manquante"}), 400
+    if not THREAT_INTEL_LIMITER.hit(f"vt:{resolve_current_user_id()}"):
+        return jsonify({"error": "quota d'enrichissement atteint, reessayez plus tard"}), 429
     result = check_virustotal(url)
     return jsonify(result)
 
 
 @app.route("/api/urlscan", methods=["POST"])
+@api_key_or_login_required
 def api_urlscan():
     """Enrichissement a la demande via URLScan.io (capture d'ecran + analyse visuelle).
     Peut prendre jusqu'a une dizaine de secondes - jamais appele automatiquement."""
@@ -1146,6 +1221,8 @@ def api_urlscan():
     url = data.get("url", "").strip()
     if not url:
         return jsonify({"error": "url manquante"}), 400
+    if not THREAT_INTEL_LIMITER.hit(f"us:{resolve_current_user_id()}"):
+        return jsonify({"error": "quota d'enrichissement atteint, reessayez plus tard"}), 429
     result = check_urlscan(url)
     return jsonify(result)
 
@@ -1936,6 +2013,11 @@ def api_analyze_page():
     result["sender"] = url
     result["timestamp"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    # Vie privee : le texte visible de la page sert a l'analyse mais n'est
+    # JAMAIS conserve (il peut contenir des mails, soldes bancaires, messages
+    # prives...). Seule l'URL est enregistree, et on ne renvoie pas le texte
+    # au client.
+    result["text"] = url
     analysis_id = save_analysis(result, user_id=resolve_current_user_id())
     result["id"] = analysis_id
     return jsonify(result)
