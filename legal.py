@@ -84,6 +84,10 @@ def export_user_data(conn, user_id):
     reports = conn.execute(
         "SELECT sender, direction, timestamp FROM community_reports WHERE reported_by_user_id = ?",
         (user_id,)).fetchall()
+    blacklist = conn.execute(
+        "SELECT e.kind AS type, e.display AS element, r.category AS categorie, r.source, r.created_at "
+        "FROM blacklist_reports r JOIN blacklist_entries e ON e.id = r.entry_id WHERE r.user_id = ? ORDER BY r.id",
+        (user_id,)).fetchall()
     orgs = conn.execute(
         "SELECT o.id, o.name, o.plan, m.role, m.joined_at FROM org_members m "
         "JOIN organizations o ON o.id = m.org_id WHERE m.user_id = ?", (user_id,)).fetchall()
@@ -93,6 +97,7 @@ def export_user_data(conn, user_id):
         "analyses": [dict(r) for r in analyses],
         "boites_mail_connectees": [dict(r) for r in mailbox],
         "signalements": [dict(r) for r in reports],
+        "signalements_liste_noire": [dict(r) for r in blacklist],
         "organisations": [dict(r) for r in orgs],
         "note": "Le mot de passe, la cle API et le mot de passe de boite mail ne sont pas exportes.",
     }
@@ -120,6 +125,7 @@ def delete_user_account(conn, user_id):
     conn.execute("DELETE FROM domain_sightings WHERE analysis_id IN (SELECT id FROM analyses WHERE user_id = ?)", (user_id,))
     conn.execute("DELETE FROM analyses WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM community_reports WHERE reported_by_user_id = ?", (user_id,))
+    conn.execute("DELETE FROM blacklist_reports WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM mailbox_connections WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM org_members WHERE user_id = ?", (user_id,))

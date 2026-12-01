@@ -243,6 +243,7 @@
   }
 
 </style>
+<script src="{{ url_for('static', filename='js/signaler.js') }}?v=1" defer></script>
 {% include "_theme.html" %}
 </head>
 <body>
@@ -291,6 +292,10 @@
     <a href="/security-checkup" class="nav-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>
       <span class="nav-link-label">Security Check-up</span>
+    </a>
+    <a href="/signaler" class="nav-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg>
+      <span class="nav-link-label">Signaler une arnaque</span>
     </a>
 
     <div class="sidebar-section-label">Compte</div>
@@ -362,6 +367,8 @@
 
     <ul class="reasons" id="reasonsList"></ul>
 
+    <div id="reportBox"></div>
+
     <div class="vt-section" id="vtSection">
       <button class="vt-btn" id="vtBtn" onclick="checkVirusTotal()">🔎 Vérifier aussi sur VirusTotal</button>
       <div class="vt-result" id="vtResult"></div>
@@ -404,6 +411,10 @@ function buildChecks(url, reasons){
     {
       label: 'Pas une adresse IP brute',
       ok: !reasonsText.includes('adresse ip'),
+    },
+    {
+      label: 'Absent de la liste noire FishGuard',
+      ok: !reasonsText.includes('liste noire'),
     },
     {
       label: 'Domaine à l\'aspect normal',
@@ -454,10 +465,18 @@ async function checkUrl(){
     document.getElementById('checksGrid').innerHTML = buildChecks(url, data.reasons || []);
 
     const reasonsList = document.getElementById('reasonsList');
-    if(data.reasons && data.reasons.length > 0){
-      reasonsList.innerHTML = data.reasons.map(r => `<li>${r}</li>`).join('');
-    } else {
-      reasonsList.innerHTML = '<li>Aucun signal suspect détecté sur ce lien.</li>';
+    reasonsList.replaceChildren();
+    const reasons = (data.reasons && data.reasons.length > 0) ? data.reasons : ['Aucun signal suspect détecté sur ce lien.'];
+    reasons.forEach(r => {
+      const li = document.createElement('li');
+      li.textContent = r;
+      if(r.startsWith('Signalé par la communauté')) li.className = 'community';
+      reasonsList.appendChild(li);
+    });
+    if(window.FGSignaler){
+      FGSignaler.attach(document.getElementById('reportBox'), () => ({type:'lien', valeur:url}), {
+        label: data.label === 'LEGITIME' ? 'C’est une arnaque ? Signale ce lien' : 'Signaler ce lien'
+      });
     }
 
     result.classList.add('show');

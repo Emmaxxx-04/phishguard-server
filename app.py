@@ -31,6 +31,7 @@ from security import (
     clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
 )
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
+from signalements import init_report_tables, register_reports, rechercher as rechercher_liste_noire, raison_communaute
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
 from plans import PLANS, PLAN_ORDER, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
@@ -103,10 +104,13 @@ ACCOUNT_CHANGE_LIMITER = RateLimiter(limit=10, window=15 * 60)
 # Emails envoyes a la demande (renvoi de verification) et formulaire de contact
 EMAIL_SEND_LIMITER = RateLimiter(limit=3, window=60 * 60)
 CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
+# Signalements communautaires : largement assez pour un usage honnete, trop
+# peu pour remplir la liste noire avec un script.
+REPORT_LIMITER = RateLimiter(limit=30, window=60 * 60)
 ALL_LIMITERS = [
     LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
     THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
-    EMAIL_SEND_LIMITER, CONTACT_LIMITER,
+    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER,
 ]
 MIN_PASSWORD_LENGTH = 8
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -618,6 +622,7 @@ def init_db():
         # Espace entreprise (organisations, membres, cles API, quotas)
         init_org_tables(conn)
         init_legal_tables(conn)
+        init_report_tables(conn)
 
         conn.commit()
         conn.close()
@@ -1650,7 +1655,23 @@ def api_analyze():
     # envoient un LIEN BRUT, pas un message - voir analyzer.analyze() pour le detail.
     url_only = channel in ("web-link", "url-check")
 
-    result = analyzer.analyze(text, channel=channel, url_only=url_only)
+    # Liste noire communautaire : liens, numeros et messages confirmes comme
+    # arnaques par les utilisateurs (voir signalements.py). Une panne de la
+    # base ne doit pas empecher l'analyse elle-meme.
+    community = []
+    try:
+        conn = get_db()
+        try:
+            community = rechercher_liste_noire(conn, text, expediteur=sender, lien_seul=url_only)
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[LISTE NOIRE] Consultation impossible: {type(e).__name__}", flush=True)
+
+    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community)
+    if community:
+        result["reasons"].insert(0, raison_communaute(community))
+    result["community"] = community
     result["sender"] = sender
     result["timestamp"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -2428,6 +2449,10 @@ register_organizations(
     app, get_db=get_db, login_required=login_required, send_email=send_email,
     base_url=lambda: APP_BASE_URL, is_admin=_is_fishguard_admin,
     limiter=RateLimiter(limit=30, window=60 * 60),
+)
+register_reports(
+    app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id,
+    is_admin=_is_fishguard_admin, rate_limit=rate_limited(REPORT_LIMITER),
 )
 register_legal(app, get_db=get_db, login_required=login_required, plans=PLANS, format_price=format_price)
 
