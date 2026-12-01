@@ -24,6 +24,15 @@ jobs:
       - name: Tests et captures d'écran (Robolectric)
         working-directory: fishguard-mobile
         run: gradle --no-daemon testDebugUnitTest
+      - name: Captures dans le journal (lisibles sans télécharger l'artefact)
+        if: always()
+        working-directory: fishguard-mobile/app/build/captures
+        run: |
+          for f in *.png; do
+            echo "CAPTURE-BEGIN $f"
+            base64 -w 120 "$f"
+            echo "CAPTURE-END"
+          done
       - name: APK de test
         working-directory: fishguard-mobile
         run: gradle --no-daemon assembleDebug
