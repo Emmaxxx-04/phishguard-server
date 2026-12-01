@@ -448,7 +448,7 @@
         </div>
       </div>
       <div class="status-pill-header">
-        <span class="dot"></span> MOTEUR ACTIF — surveillance en temps réel
+        <span class="dot"></span> Surveillance active
       </div>
     </div>
 
@@ -546,9 +546,9 @@
       </select>
       <select id="filterLabel" onchange="resetAndReload()">
         <option value="">Tous les niveaux de risque</option>
-        <option value="PHISHING">🔴 Phishing</option>
-        <option value="SUSPECT">🟠 Suspect</option>
-        <option value="LEGITIME">🟢 Légitime</option>
+        <option value="PHISHING">Arnaque</option>
+        <option value="SUSPECT">Douteux</option>
+        <option value="LEGITIME">Sûr</option>
       </select>
       <input type="date" id="filterDate" onchange="resetAndReload()">
       <button class="filter-clear" onclick="clearFilters()">Réinitialiser</button>
@@ -858,6 +858,12 @@ async function analyze(){
   loadFeed();
 }
 
+// Libelles affiches : les etiquettes internes (PHISHING...) restent dans les donnees.
+const LABEL_FR = {PHISHING:'Arnaque', SUSPECT:'Douteux', LEGITIME:'Sûr'};
+const CHANNEL_FR = {'sms':'SMS', 'whatsapp':'WhatsApp', 'email':'Email', 'message-check':'Vérification manuelle',
+  'url-check':'Lien vérifié', 'web-link':'Lien', 'qr':'QR code', 'autre':'Autre'};
+function labelFr(l){ return LABEL_FR[l] || l; }
+function channelFr(c){ return CHANNEL_FR[String(c || '').toLowerCase()] || c; }
 function colorFor(label){
   if(label === 'PHISHING') return 'var(--danger)';
   if(label === 'SUSPECT') return 'var(--warn)';
@@ -980,9 +986,9 @@ async function loadFeed(){
     <details class="feed-item" data-feed-id="${it.id}" ${openIds.has(String(it.id)) ? 'open' : ''}>
       <summary class="feed-summary">
         <svg class="feed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
-        <span class="badge ${it.label}">${it.label} · ${(it.score*100).toFixed(0)}%</span>
+        <span class="badge ${it.label}">${labelFr(it.label)}</span><span class="fg-score"><span class="fg-mini" style="--c:${colorFor(it.label)}"><i style="width:${(it.score*100).toFixed(0)}%"></i></span>${(it.score*100).toFixed(0)}</span>
         <span class="feed-preview">${escapeHtml(it.text).slice(0,120)}</span>
-        <span class="meta">${it.channel.toUpperCase()} · ${it.timestamp}</span>
+        <span class="meta">${escapeHtml(channelFr(it.channel))}, ${it.timestamp}</span>
       </summary>
       <div class="feed-details">
         <div class="feed-top">
@@ -993,9 +999,9 @@ async function loadFeed(){
         <ul class="reasons">${it.reasons.map(r => `<li>• ${escapeHtml(r)}</li>`).join('')}</ul>
         <div class="feed-actions">
           ${it.corrected
-            ? `<span class="corrected-tag">✓ corrigé manuellement en ${it.label}</span>`
-            : `<button class="action-btn" onclick="sendFeedback(${it.id}, 'PHISHING')">Marquer PHISHING</button>
-               <button class="action-btn" onclick="sendFeedback(${it.id}, 'LEGITIME')">Marquer LÉGITIME</button>`
+            ? `<span class="corrected-tag">✓ corrigé manuellement : ${labelFr(it.label)}</span>`
+            : `<button class="action-btn" onclick="sendFeedback(${it.id}, 'PHISHING')">C'est une arnaque</button>
+               <button class="action-btn" onclick="sendFeedback(${it.id}, 'LEGITIME')">Ce n'est pas une arnaque</button>`
           }
         </div>
       </div>
@@ -1105,7 +1111,7 @@ function renderDonut(byLabel){
   const legend = segs.map(s => `
     <div class="legend-item">
       <span class="legend-dot" style="background:var(${s.var})"></span>
-      <span>${s.key}</span>
+      <span>${labelFr(s.key)}</span>
       <span class="legend-val">${s.val} · ${total ? Math.round(s.val/total*100) : 0}%</span>
     </div>
   `).join('');
@@ -1116,7 +1122,7 @@ function renderDonut(byLabel){
         <circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="14"/>
         ${arcs}
         <text x="60" y="57" text-anchor="middle" class="donut-center-label">${total}</text>
-        <text x="60" y="71" text-anchor="middle" class="donut-center-sub">ANALYSÉS</text>
+        <text x="60" y="71" text-anchor="middle" class="donut-center-sub">analysés</text>
       </svg>
       <div class="legend">${legend}</div>
     </div>
@@ -1134,7 +1140,7 @@ function renderChannelBars(byChannel){
     return `
       <div class="channel-bar-row">
         <div class="channel-bar-top">
-          <span class="channel-bar-name">${escapeHtml(c.channel)}</span>
+          <span class="channel-bar-name">${escapeHtml(channelFr(c.channel))}</span>
           <span class="channel-bar-meta">${c.threat_pct}% · ${c.total} msg</span>
         </div>
         <div class="channel-bar-track">

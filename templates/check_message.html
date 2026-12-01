@@ -452,6 +452,10 @@
         <h3 id="verdictTitle"></h3>
         <p id="verdictSum"></p>
       </div>
+      <div class="fg-verdict-jauge" aria-hidden="true">
+        <div class="fg-jauge"><span class="fg-curseur" id="verdictCursor"></span></div>
+        <div class="fg-graduation"><span style="left:0">0</span><span style="left:30%">30</span><span style="left:55%">55</span><span style="left:100%">100</span></div>
+      </div>
     </div>
 
     <div class="annotated">
@@ -551,6 +555,7 @@
     $('verdictTitle').textContent = v.title;
     $('verdictRing').style.setProperty('--pct', score);
     $('verdictRing').style.setProperty('--ring', colorFor(data.label));
+    $('verdictCursor').style.setProperty('--v', Math.min(Math.max(score, 1), 99) + '%');
 
     const indicators = data.indicators || [];
     const numbers = {};
