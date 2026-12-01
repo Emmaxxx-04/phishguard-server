@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.fishguard.mobile.calls.SuspectCallInfo
 import com.fishguard.mobile.data.CommunityEntryEntity
 import com.fishguard.mobile.data.ScamNumberEntity
@@ -59,7 +57,7 @@ import java.util.Calendar
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
 class ScreenshotTest {
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val now = Calendar.getInstance().apply { set(2026, 11, 1, 9, 41) }.timeInMillis
     private fun at(h: Int, m: Int, daysAgo: Int = 0) =
@@ -88,7 +86,10 @@ class ScreenshotTest {
             }
         }
         compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        // Rendu logiciel de la fenêtre (captureToImage n'est pas fiable sous Robolectric).
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
         val dir = File("build/captures").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

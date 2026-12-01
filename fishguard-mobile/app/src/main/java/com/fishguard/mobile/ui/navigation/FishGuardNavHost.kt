@@ -93,7 +93,7 @@ fun FishGuardNavHost(vm: AppViewModel, system: SystemActions, openThreatId: Long
         NavHost(
             navController = nav,
             startDestination = "accueil",
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+            modifier = Modifier.padding(padding)
         ) {
             composable("accueil") {
                 val s by vm.home.collectAsState()
