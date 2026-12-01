@@ -16,6 +16,9 @@ interface ScamNumberDao {
     @Query("SELECT * FROM scam_numbers WHERE normalizedNumber = :normalized LIMIT 1")
     suspend fun findByNormalizedNumber(normalized: String): ScamNumberEntity?
 
+    @Query("SELECT * FROM scam_numbers WHERE normalizedNumber IN (:keys) LIMIT 1")
+    suspend fun findByAnyKey(keys: List<String>): ScamNumberEntity?
+
     @Query("DELETE FROM scam_numbers WHERE id = :id")
     suspend fun delete(id: Long)
 }

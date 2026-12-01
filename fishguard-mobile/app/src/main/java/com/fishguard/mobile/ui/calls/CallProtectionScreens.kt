@@ -1,25 +1,26 @@
 package com.fishguard.mobile.ui.calls
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fishguard.mobile.calls.CallProtectionState
-import com.fishguard.mobile.ui.RiskBadge
-import com.fishguard.mobile.ui.riskColor
+import com.fishguard.mobile.ui.components.*
 import com.fishguard.mobile.ui.theme.FishGuardTheme
-import com.fishguard.mobile.ui.theme.RiskCritical
+
+/** Un signalement doit avoir un motif d'au moins cette longueur. */
+const val MIN_REPORT_NOTE_LENGTH = 10
 
 @Composable
 fun CallConsentScreen(
@@ -28,64 +29,25 @@ fun CallConsentScreen(
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
-    val colors = FishGuardTheme.colors
-
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
-        if (isUnknownNumber) {
-            Row(
-                Modifier
-                    .background(RiskCritical.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = RiskCritical, modifier = Modifier.size(18.dp))
-                Text(
-                    "Numéro inconnu — absent de tes contacts",
-                    color = RiskCritical,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
+    val c = FishGuardTheme.colors
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (isUnknownNumber) {
+                Text("Numéro inconnu, absent de vos contacts", color = c.warn,
+                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 22.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            ScreenTitle(if (isUnknownNumber) "Analyser cet appel ?" else "Protéger cet appel ?", callerNumber.ifBlank { null })
+            SectionLabel("Avant de commencer")
+            FlatList {
+                ListRow("1. Mettez l'appel en haut-parleur", "FishGuard écoute par le micro, pas par la ligne.")
+                ListRow("2. Tout reste sur le téléphone", "Transcription hors ligne, rien n'est envoyé.")
+                ListRow("3. Prévenez votre interlocuteur", "Dites que l'appel est analysé pour votre sécurité.")
+                ListRow("4. Restez vigilant", "La reconnaissance vocale peut se tromper avec du bruit.")
+            }
         }
-
-        Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(
-            if (isUnknownNumber) "Analyser cet appel ?" else "Protéger cet appel ?",
-            style = MaterialTheme.typography.headlineMedium
-        )
-        if (callerNumber.isNotBlank()) {
-            Text(callerNumber, color = colors.textMuted, modifier = Modifier.padding(top = 4.dp))
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        InfoRow("1. Mets l'appel en haut-parleur", "FishGuard écoute via le micro du téléphone, pas le flux de l'appel — le haut-parleur est indispensable.")
-        InfoRow("2. Tout reste sur ton téléphone", "La transcription se fait hors ligne, localement. Rien n'est envoyé à un serveur, même avec le mode backend activé.")
-        InfoRow("3. Informe ton interlocuteur", "Par respect et pour rester dans les clous légalement, dis à la personne que l'appel est analysé pour ta sécurité — comme le font les services clients.")
-        InfoRow("4. Rien n'est parfait", "La reconnaissance vocale peut se tromper, surtout avec du bruit ambiant. Ne te fie jamais uniquement au score : reste vigilant·e.")
-
-        Spacer(Modifier.weight(1f, fill = false))
-        Spacer(Modifier.height(24.dp))
-
-        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("J'ai mis le haut-parleur, démarrer")
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-            Text("Annuler")
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(title: String, description: String) {
-    val colors = FishGuardTheme.colors
-    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Icon(Icons.Filled.Info, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(title, fontWeight = FontWeight.Medium)
-            Text(description, color = colors.textMuted, modifier = Modifier.padding(top = 2.dp))
+        Column(Modifier.padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FgButton("Haut-parleur activé, démarrer", onConfirm)
+            FgButton("Annuler", onCancel, kind = ButtonKind.SECONDARY)
         }
     }
 }
@@ -99,99 +61,58 @@ fun CallSummaryScreen(
     onReportConfirmed: (note: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = FishGuardTheme.colors
-    var showReportForm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var noteDraft by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf("Analysé pendant l'appel — score $finalScore/100.")
-    }
-    var confirmed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val c = FishGuardTheme.colors
+    var showReportForm by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("Analysé pendant l'appel, score $finalScore/100.") }
+    var confirmed by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text("Appel terminé", style = MaterialTheme.typography.headlineMedium)
-        if (callerNumber.isNotBlank()) {
-            Text(callerNumber, color = colors.textMuted, modifier = Modifier.padding(top = 4.dp))
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Box(
-            Modifier.size(120.dp).clip(CircleShape).background(riskColor(finalRiskLevel).copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$finalScore", style = MaterialTheme.typography.headlineMedium, color = riskColor(finalRiskLevel))
-                Text("/ 100", color = colors.textMuted, style = MaterialTheme.typography.labelSmall)
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            ScreenTitle("Appel terminé", callerNumber.ifBlank { null })
+            Spacer(Modifier.height(14.dp))
+            VerdictPanel(finalScore, Verdict.of(finalScore).label, "${signalCategories.size} signe(s) entendu(s)")
+            if (signalCategories.isNotEmpty()) {
+                SectionLabel("Ce qui a été entendu")
+                FlatList { signalCategories.forEach { ListRow(it) } }
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        RiskBadge(finalRiskLevel, finalScore)
-
-        if (signalCategories.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Column {
-                signalCategories.forEach { category ->
-                    Text("• $category", color = colors.textMuted, modifier = Modifier.padding(vertical = 2.dp))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Ce score est une aide, pas un verdict. C'est à toi de décider : cet appel était-il vraiment une tentative de phishing ?",
-            color = colors.textMuted,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
-
-        if (!showReportForm) {
-            Button(
-                onClick = { showReportForm = true },
-                colors = ButtonDefaults.buttonColors(containerColor = riskColor("CRITICAL")),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Text("Oui, c'était une tentative de phishing")
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("Non, c'était légitime")
-            }
-        } else {
-            OutlinedTextField(
-                value = noteDraft,
-                onValueChange = { noteDraft = it; error = null },
-                label = { Text("Décris ce qui s'est passé") },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth()
+            Text(
+                "Ce score est une aide, pas un verdict. Cet appel était-il une tentative d'arnaque ?",
+                style = MaterialTheme.typography.bodyMedium, color = c.muted, modifier = Modifier.padding(top = 16.dp)
             )
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = confirmed, onCheckedChange = { confirmed = it; error = null })
-                Text(
-                    "Je confirme que ce numéro m'a réellement contacté pour me demander de l'argent, un code, ou s'est fait passer pour quelqu'un d'autre.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted
+            if (showReportForm) {
+                OutlinedTextField(
+                    value = note, onValueChange = { note = it; error = null },
+                    label = { Text("Ce qui s'est passé") }, minLines = 2, colors = fgTextFieldColors(),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
                 )
+                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 8.dp)) {
+                    Checkbox(
+                        checked = confirmed, onCheckedChange = { confirmed = it; error = null },
+                        colors = CheckboxDefaults.colors(checkedColor = c.accent, checkmarkColor = c.onAccent, uncheckedColor = c.line2)
+                    )
+                    Text(
+                        "Ce numéro m'a réellement demandé de l'argent ou un code, ou s'est fait passer pour quelqu'un d'autre.",
+                        style = MaterialTheme.typography.bodySmall, color = c.muted, modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
+                error?.let { Text(it, color = c.danger, style = MaterialTheme.typography.bodySmall) }
             }
-            error?.let {
-                Text(it, color = riskColor("CRITICAL"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = {
-                    if (noteDraft.trim().length < MIN_REPORT_NOTE_LENGTH) {
-                        error = "Décris ce qui s'est passé avec au moins $MIN_REPORT_NOTE_LENGTH caractères."
-                    } else if (!confirmed) {
-                        error = "Coche la case de confirmation pour signaler ce numéro."
-                    } else {
-                        onReportConfirmed(noteDraft)
+        }
+        Column(Modifier.padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!showReportForm) {
+                FgButton("Oui, c'était une arnaque", { showReportForm = true }, kind = ButtonKind.DANGER)
+                FgButton("Non, c'était normal", onDismiss, kind = ButtonKind.SECONDARY)
+            } else {
+                FgButton("Signaler ce numéro", {
+                    error = when {
+                        note.trim().length < MIN_REPORT_NOTE_LENGTH -> "Décrivez ce qui s'est passé ($MIN_REPORT_NOTE_LENGTH caractères au moins)."
+                        !confirmed -> "Cochez la case pour confirmer."
+                        else -> null
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Text("Confirmer le signalement")
+                    if (error == null) onReportConfirmed(note)
+                })
             }
         }
     }
@@ -199,67 +120,30 @@ fun CallSummaryScreen(
 
 @Composable
 fun CallProtectionLiveScreen(state: CallProtectionState, onStop: () -> Unit) {
-    val colors = FishGuardTheme.colors
-
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text("Protection active", style = MaterialTheme.typography.titleMedium, color = colors.textMuted)
-
-        Spacer(Modifier.height(24.dp))
-        Box(
-            Modifier.size(160.dp).clip(CircleShape).background(riskColor(state.riskLevel).copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${state.score}", style = MaterialTheme.typography.headlineMedium, color = riskColor(state.riskLevel))
-                Text("/ 100", color = colors.textMuted, style = MaterialTheme.typography.labelSmall)
+    val c = FishGuardTheme.colors
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text("Analyse en cours", color = c.safe, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 22.dp))
+            ScreenTitle("Protection de l'appel")
+            Spacer(Modifier.height(14.dp))
+            VerdictPanel(state.score, Verdict.of(state.score).label, "Mis à jour pendant l'appel")
+            if (state.partialText.isNotBlank()) {
+                SectionLabel("Dernière phrase entendue")
+                Text(
+                    "« ${state.partialText} »", style = MaterialTheme.typography.bodyMedium, color = c.text,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, c.line, RoundedCornerShape(8.dp)).padding(12.dp)
+                )
+            }
+            if (state.signalCategories.isNotEmpty()) {
+                SectionLabel("Signes repérés")
+                FlatList { state.signalCategories.forEach { ListRow(it) } }
+            }
+            if (state.score >= 55) {
+                Text("Ne donnez aucun code, mot de passe ni argent.", color = c.danger,
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 16.dp))
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-        RiskBadge(state.riskLevel, state.score)
-
-        if (state.partialText.isNotBlank()) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "\"${state.partialText}\"",
-                color = colors.textMuted,
-                modifier = Modifier
-                    .background(colors.surface, RoundedCornerShape(10.dp))
-                    .padding(12.dp)
-            )
-        }
-
-        if (state.signalCategories.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text("Signaux détectés", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Column {
-                state.signalCategories.forEach { category ->
-                    Text("• $category", color = colors.textMuted, modifier = Modifier.padding(vertical = 2.dp))
-                }
-            }
-        }
-
-        if (state.score >= 55) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Ne communique aucun code, mot de passe ou montant d'argent.",
-                color = riskColor("CRITICAL"),
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onStop,
-            colors = ButtonDefaults.buttonColors(containerColor = riskColor("CRITICAL")),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            Text("Arrêter la protection")
-        }
+        Box(Modifier.padding(vertical = 18.dp)) { FgButton("Arrêter la protection", onStop, kind = ButtonKind.DANGER) }
     }
 }

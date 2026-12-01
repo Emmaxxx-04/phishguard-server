@@ -17,14 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fishguard.mobile.FishGuardApp
-import com.fishguard.mobile.ui.FishGuardViewModelFactory
 import com.fishguard.mobile.ui.calls.CallConsentScreen
 import com.fishguard.mobile.ui.calls.CallProtectionLiveScreen
 import com.fishguard.mobile.ui.calls.CallSummaryScreen
-import com.fishguard.mobile.ui.calls.ScamNumbersViewModel
 import com.fishguard.mobile.ui.theme.FishGuardTheme
+import kotlinx.coroutines.launch
 
 private enum class ProtectionStage { CONSENT, LIVE, SUMMARY }
 
@@ -67,8 +65,6 @@ class CallProtectionActivity : ComponentActivity() {
             var stage by remember { mutableStateOf(ProtectionStage.CONSENT) }
             var lastServiceState by remember { mutableStateOf(CallProtectionState()) }
             val serviceState by CallProtectionService.state.collectAsState()
-            val factory = remember { FishGuardViewModelFactory(app) }
-            val scamNumbersViewModel: ScamNumbersViewModel = viewModel(factory = factory)
 
             FishGuardTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -96,13 +92,15 @@ class CallProtectionActivity : ComponentActivity() {
                             finalRiskLevel = lastServiceState.riskLevel,
                             signalCategories = lastServiceState.signalCategories,
                             onReportConfirmed = { note ->
-                                scamNumbersViewModel.report(
-                                    number = callerNumber,
-                                    note = note,
-                                    confirmed = true,
-                                    source = "CALL_ANALYSIS",
-                                    linkedScore = lastServiceState.score
-                                )
+                                app.appScope.launch {
+                                    app.communityRepository.addLocalNumber(
+                                        number = callerNumber,
+                                        note = note,
+                                        source = "CALL_ANALYSIS",
+                                        linkedScore = lastServiceState.score,
+                                        alsoReport = true
+                                    )
+                                }
                                 finish()
                             },
                             onDismiss = { finish() }

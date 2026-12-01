@@ -25,6 +25,30 @@ interface ThreatDao {
     @Query("SELECT COUNT(*) FROM threats WHERE riskLevel IN ('HIGH', 'CRITICAL')")
     fun observeHighRiskCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM threats")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM threats WHERE score >= 55 AND sourceApp != 'Appel'")
+    fun observeScamCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM threats WHERE sourceApp = 'Appel'")
+    fun observeFlaggedCallCount(): Flow<Int>
+
+    @Query("SELECT * FROM threats WHERE score >= 30 ORDER BY timestamp DESC LIMIT :limit")
+    fun observeRecentAlerts(limit: Int): Flow<List<ThreatEntity>>
+
+    @Query("SELECT * FROM threats ORDER BY timestamp DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<ThreatEntity>>
+
+    @Query("SELECT MAX(timestamp) FROM threats WHERE score >= 55")
+    fun observeLastScamAt(): Flow<Long?>
+
+    @Query("DELETE FROM threats WHERE timestamp < :before")
+    suspend fun deleteOlderThan(before: Long)
+
+    @Query("DELETE FROM threats WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM threats")
     suspend fun clearAll()
 }
