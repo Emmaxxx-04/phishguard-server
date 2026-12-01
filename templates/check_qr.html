@@ -235,6 +235,7 @@
   }
 
 </style>
+<script src="{{ url_for('static', filename='js/signaler.js') }}?v=1" defer></script>
 {% include "_theme.html" %}
 </head>
 <body>
@@ -283,6 +284,10 @@
     <a href="/security-checkup" class="nav-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>
       <span class="nav-link-label">Security Check-up</span>
+    </a>
+    <a href="/signaler" class="nav-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg>
+      <span class="nav-link-label">Signaler une arnaque</span>
     </a>
 
     <div class="sidebar-section-label">Compte</div>
@@ -354,6 +359,8 @@
     <div class="decoded-content" id="decodedContent"></div>
     <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
     <ul class="reasons" id="reasonsList"></ul>
+
+    <div id="reportBox"></div>
 
     <div class="disclaimer">
       Le décodage de l'image se fait entièrement dans ton navigateur — aucune photo n'est
@@ -455,9 +462,20 @@ async function analyzeDecoded(text){
     document.getElementById('meterFill').style.background = colorFor(data.label);
 
     const reasonsList = document.getElementById('reasonsList');
-    reasonsList.innerHTML = (data.reasons && data.reasons.length > 0)
-      ? data.reasons.map(r => `<li>${r}</li>`).join('')
-      : '<li>Aucun signal suspect détecté dans ce contenu.</li>';
+    reasonsList.replaceChildren();
+    const reasons = (data.reasons && data.reasons.length > 0) ? data.reasons : ['Aucun signal suspect détecté dans ce contenu.'];
+    reasons.forEach(r => {
+      const li = document.createElement('li');
+      li.textContent = r;
+      if(r.startsWith('Signalé par la communauté')) li.className = 'community';
+      reasonsList.appendChild(li);
+    });
+    if(window.FGSignaler){
+      const isLink = /^(https?:\/\/|www\.)/i.test(text.trim());
+      FGSignaler.attach(document.getElementById('reportBox'),
+        () => ({type: isLink ? 'lien' : 'message', valeur: text}),
+        {label: isLink ? 'Signaler ce lien' : 'Signaler ce contenu'});
+    }
 
     result.classList.add('show');
   } catch(e){

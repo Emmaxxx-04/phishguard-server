@@ -214,3 +214,48 @@ input:not([type=checkbox]):not([type=radio]):focus, textarea:focus, select:focus
 .question-card:not(.unchecked){background:color-mix(in srgb, var(--safe) 7%, var(--panel)); border-color:color-mix(in srgb, var(--safe) 40%, var(--line))}
 .question-card input:checked{animation:fg-pop .4s cubic-bezier(.3,1.6,.5,1)}
 .score-panel.show{animation:fg-verdict .5s cubic-bezier(.2,.8,.2,1) both}
+
+/* ---------------------------------------------------------------------
+   Signalement communautaire (static/js/signaler.js, page /signaler)
+   --------------------------------------------------------------------- */
+.fg-report{margin-top:18px; border:1px dashed var(--line); border-radius:12px; padding:14px 16px; background:rgba(255,90,60,0.035); transition:border-color .2s, background .2s}
+.fg-report.open{border-style:solid; border-color:rgba(255,90,60,.45)}
+.fg-report.done{border-style:solid; border-color:rgba(79,224,194,.35); background:rgba(79,224,194,.04)}
+.fg-report-top{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.fg-report-btn{display:inline-flex; align-items:center; gap:8px; font:600 13.5px var(--f-body); color:var(--danger); background:transparent; border:1px solid rgba(255,90,60,.45); border-radius:999px; padding:8px 15px; cursor:pointer; transition:background .2s, transform .15s}
+.fg-report-btn svg{width:15px; height:15px; transition:transform .3s}
+.fg-report-btn:hover:not(:disabled){background:rgba(255,90,60,.1)}
+.fg-report-btn:hover:not(:disabled) svg{animation:fg-wiggle .5s ease}
+.fg-report.done .fg-report-btn{color:var(--safe); border-color:rgba(79,224,194,.45); cursor:default}
+.fg-report-hint{font-size:12.5px; color:var(--muted)}
+.fg-report-hint.link{color:var(--accent); cursor:pointer}
+.fg-report-panel{display:none}
+.fg-report.open .fg-report-panel{display:block; margin-top:14px; animation:fg-rise .3s cubic-bezier(.2,.8,.2,1) both}
+.fg-report-q{font-size:13px; color:var(--text); margin:0 0 9px; font-weight:600}
+.fg-report-chips{display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px}
+.fg-chip{font:500 12.5px var(--f-body); color:var(--muted); background:var(--panel-2, var(--panel)); border:1px solid var(--line); border-radius:999px; padding:6px 12px; cursor:pointer; transition:all .15s}
+.fg-chip:hover{color:var(--text); border-color:var(--muted-dim)}
+.fg-chip.on{color:var(--on-accent); background:var(--accent); border-color:var(--accent); animation:fg-pop .3s ease}
+.fg-report-actions{display:flex; gap:10px; align-items:center}
+.fg-report-send{font:600 13px var(--f-body); color:#fff; background:var(--danger); border:0; border-radius:9px; padding:9px 16px; cursor:pointer}
+.fg-report-send:disabled{opacity:.6; cursor:wait}
+.fg-report-cancel{font:500 13px var(--f-body); color:var(--muted); background:none; border:0; cursor:pointer; padding:9px 6px}
+.fg-report-privacy{font-size:11.5px; color:var(--muted-dim); margin:10px 0 0; line-height:1.5}
+.fg-report-out:empty{display:none}
+.fg-report-out{margin-top:12px}
+.fg-report-err{font-size:13px; color:var(--danger); margin:0}
+.fg-report-err a{color:var(--accent)}
+.fg-report-wait{font-size:13px; color:var(--muted); margin:0}
+.fg-rep-list{display:grid; gap:10px}
+.fg-rep-fiche{animation:fg-rise .4s cubic-bezier(.2,.8,.2,1) both}
+.fg-rep-fiche + .fg-rep-fiche{border-top:1px solid var(--line); padding-top:10px}
+.fg-rep-fiche-head{display:flex; gap:9px; align-items:baseline; flex-wrap:wrap; margin-bottom:7px}
+.fg-rep-kind{font:600 10.5px var(--f-mono); text-transform:uppercase; letter-spacing:.06em; color:var(--muted-dim)}
+.fg-rep-value{font:500 13px var(--f-mono); color:var(--text); word-break:break-all}
+.fg-rep-dots{display:flex; gap:6px}
+.fg-rep-dots i{width:26px; height:6px; border-radius:3px; background:var(--line)}
+.fg-rep-dots i.on{background:var(--warn); animation:fg-grow .45s cubic-bezier(.2,.8,.2,1) both; transform-origin:left}
+.fg-rep-fiche.ok .fg-rep-dots i.on{background:var(--safe)}
+.fg-rep-note{font-size:12.5px; color:var(--muted); margin:7px 0 0}
+.nav-link[href="/signaler"]:hover svg{animation:fg-wiggle .5s ease}
+.reasons li.community{color:var(--danger); font-weight:600}

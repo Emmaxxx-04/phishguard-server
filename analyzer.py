@@ -248,6 +248,9 @@ def rule_based_score(text: str):
 # Affichees dans « Vérifier un message » et renvoyees par /api/analyze. Le
 # niveau (high/medium/low) donne la couleur du surlignage.
 INDICATORS = {
+    "community": ("high", "Signalé par la communauté FishGuard",
+                  "Des utilisateurs de FishGuard ont déjà signalé ce lien, ce numéro ou ce message comme une arnaque, "
+                  "et le signalement a été confirmé : il figure dans la liste noire FishGuard."),
     "credentials": ("high", "Demande de code secret",
                     "On vous demande un code PIN, un mot de passe ou le code reçu par SMS. Aucun opérateur ni aucune banque "
                     "ne le demande jamais : celui qui l'obtient peut vider votre compte."),
@@ -332,7 +335,8 @@ def _segments(text, marks):
     owner = [None] * len(text)
     # Du moins grave au plus grave ; un lien reste surligne d'un seul tenant
     # (la marque imitee dans "flooz-verif.xyz" fait partie du lien).
-    order = lambda m: (m[0] == "link", -_LEVEL_ORDER[INDICATORS[m[0]][0]])
+    # Un passage signale par la communaute garde sa propre couleur.
+    order = lambda m: (m[0] == "community", m[0] == "link", -_LEVEL_ORDER[INDICATORS[m[0]][0]])
     for key, spans in sorted(marks, key=order):
         for s, e in spans:
             for i in range(s, e):
@@ -346,10 +350,17 @@ def _segments(text, marks):
     return segs
 
 
-def explain_message(text, hits, url_reasons, domains, ml_words, label):
+def explain_message(text, hits, url_reasons, domains, ml_words, label, community=None):
     """Fiches d'explication et texte surligne pour un message analyse."""
     t, index = _normalize_with_map(text)
     by_key = {}
+    if community:
+        entry = by_key.setdefault("community", {"spans": [], "details": []})
+        for match in community:
+            for piece in match.get("extraits", []):
+                needle = normalize_text(piece)
+                if needle:
+                    entry["spans"] += [m.span() for m in re.finditer(re.escape(needle), t)]
     for h in hits:
         entry = by_key.setdefault(h["key"], {"spans": [], "details": []})
         entry["spans"] += h["spans"]
@@ -461,7 +472,7 @@ class PhishingAnalyzer:
                 break
         return top_terms
 
-    def analyze(self, text: str, channel: str = "email", url_only: bool = False):
+    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None):
         """url_only=True : le texte fourni est un LIEN BRUT (pas un message),
         par exemple verifie via /check-url ou intercepte au clic par
         l'extension (global-guard.js). Dans ce cas, on n'applique ni les
@@ -511,6 +522,12 @@ class PhishingAnalyzer:
             else:
                 final_score = rule_score
 
+        # Liste noire communautaire (fiches confirmees, voir signalements.py) :
+        # un lien, un numero ou un message deja confirme comme arnaque par
+        # plusieurs utilisateurs ou par la moderation suffit a conclure.
+        if community:
+            final_score = max(final_score, 0.9)
+
         if final_score >= 0.55:
             label = "PHISHING"
         elif final_score >= 0.30:
@@ -532,5 +549,5 @@ class PhishingAnalyzer:
         if not url_only:
             # Explication lisible : fiches par indice + texte surligne.
             result["indicators"], result["segments"], result["advice"] = explain_message(
-                text, hits, url_reasons, domains, ml_words, label)
+                text, hits, url_reasons, domains, ml_words, label, community)
         return result
