@@ -121,6 +121,9 @@ LEGAL_DB_HOST=                        # hébergeur de la base de données
 LEGAL_HOSTING_REGION=                 # ex. Union européenne (Francfort)
 LEGAL_TAX_MENTION=                    # ex. "hors taxes" ou "TVA non applicable"
 RETENTION_DAYS=90                     # durée de conservation du texte des analyses
+
+# Sécurité (optionnel)
+TRUSTED_PROXY_HOPS=                   # nb de proxys de confiance devant l'app (IP non falsifiable pour la limitation de débit)
 ```
 
 - Clé VirusTotal gratuite : https://www.virustotal.com/gui/join-us
@@ -213,6 +216,11 @@ Sources et licences des données : [data/SOURCES.md](data/SOURCES.md).
 - Le texte des pages visitées, envoyé par l'extension pour l'analyse, n'est **jamais enregistré** : seule l'URL est conservée.
 - Connexion, inscription et mot de passe oublié sont limités en nombre de tentatives ; les requêtes modifiantes venant d'un autre site sont refusées (anti-CSRF) ; `?next=` n'accepte que des chemins internes.
 - L'enrichissement VirusTotal / URLScan exige un compte et est limité par utilisateur.
+- Les analyses (`/api/analyze*`), le changement d'email ou de mot de passe, le renvoi de l'email de vérification et le formulaire de contact sont aussi plafonnés (réponse 429 avec `Retry-After`).
+- Changer ou réinitialiser son mot de passe déconnecte les autres appareils ; le bouton « Déconnecter tous mes appareils » (Réglages) révoque toutes les sessions.
+- Les liens de vérification et de réinitialisation ne sont stockés qu'en empreinte SHA-256.
+- En-têtes : Content-Security-Policy, Permissions-Policy, Cross-Origin-Opener-Policy, `Cache-Control: no-store` sur les pages personnelles et l'API, HSTS en production.
+- Les journaux ne contiennent ni adresse email complète ni expéditeur des mails surveillés.
 
 Le jeu de données (`data/dataset.csv`) sert aussi de suite de non-régression : chaque exemple doit être correctement classé après toute modification du moteur.
 

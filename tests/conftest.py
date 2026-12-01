@@ -22,11 +22,7 @@ def app_module():
 
 @pytest.fixture
 def client(app_module):
-    for limiter in (
-        app_module.LOGIN_IP_LIMITER, app_module.LOGIN_EMAIL_LIMITER,
-        app_module.REGISTER_LIMITER, app_module.PASSWORD_RESET_LIMITER,
-        app_module.THREAT_INTEL_LIMITER,
-    ):
+    for limiter in app_module.ALL_LIMITERS:
         limiter.reset()
     return app_module.app.test_client()
 

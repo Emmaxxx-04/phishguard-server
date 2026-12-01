@@ -26,7 +26,10 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from cryptography.fernet import Fernet, InvalidToken
 
 from analyzer import PhishingAnalyzer
-from security import RateLimiter, safe_next_url, client_ip, is_same_origin
+from security import (
+    RateLimiter, safe_next_url, client_ip, is_same_origin, mask_email, hash_token,
+    clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
+)
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
 from plans import PLANS, PLAN_ORDER, format_price
@@ -88,7 +91,28 @@ LOGIN_EMAIL_LIMITER = RateLimiter(limit=8, window=15 * 60)
 REGISTER_LIMITER = RateLimiter(limit=10, window=60 * 60)
 PASSWORD_RESET_LIMITER = RateLimiter(limit=5, window=60 * 60)
 THREAT_INTEL_LIMITER = RateLimiter(limit=20, window=60 * 60)
+# Analyses (extension, mobile, tableau de bord) : plafond de rafale par compte
+# ou cle API, pour qu'une cle volee ou un script ne monopolise pas le serveur.
+ANALYZE_LIMITER = RateLimiter(limit=600, window=10 * 60)
+# Pieces jointes : traitement lourd (decompression, macros, PDF).
+ATTACHMENT_LIMITER = RateLimiter(limit=60, window=60 * 60)
+# Actions qui exigent le mot de passe actuel (changement d'email, de mot de
+# passe, suppression du compte) : empeche de deviner le mot de passe depuis
+# une session volee.
+ACCOUNT_CHANGE_LIMITER = RateLimiter(limit=10, window=15 * 60)
+# Emails envoyes a la demande (renvoi de verification) et formulaire de contact
+EMAIL_SEND_LIMITER = RateLimiter(limit=3, window=60 * 60)
+CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
+ALL_LIMITERS = [
+    LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
+    THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
+    EMAIL_SEND_LIMITER, CONTACT_LIMITER,
+]
 MIN_PASSWORD_LENGTH = 8
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+# Empreinte factice : verifiee quand l'email n'existe pas, pour que la reponse
+# prenne le meme temps et ne revele pas quels emails sont inscrits.
+_DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
 
 
 @app.before_request
@@ -103,6 +127,66 @@ def _csrf_origin_check():
             return "Origine de la requete refusee.", 403
 
 
+@app.before_request
+def _check_session_version():
+    """Deconnecte une session ouverte avant un changement de mot de passe ou
+    un "Deconnecter tous mes appareils" (cookie vole, ordinateur partage)."""
+    user_id = session.get("user_id")
+    if user_id is None or request.path.startswith("/static/"):
+        return
+    with DB_LOCK:
+        conn = get_db()
+        row = conn.execute("SELECT session_version FROM users WHERE id = ?", (user_id,)).fetchone()
+        conn.close()
+    if not row or row["session_version"] != session.get("sv", 0):
+        session.clear()
+
+
+def _open_session(user_row):
+    """Ouvre une session neuve (anti fixation de session) pour ce compte."""
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user_row["id"]
+    session["user_email"] = user_row["email"]
+    session["user_name"] = user_row["display_name"] or user_row["email"].split("@")[0]
+    session["sv"] = user_row["session_version"] or 0
+
+
+def _revoke_sessions(conn, user_id):
+    """Invalide toutes les sessions ouvertes de ce compte. Renvoie la
+    nouvelle version, a mettre dans la session courante pour la garder."""
+    row = conn.execute(
+        "UPDATE users SET session_version = session_version + 1 WHERE id = ? RETURNING session_version",
+        (user_id,),
+    ).fetchone()
+    return row["session_version"] if row else 0
+
+
+def _identity_key():
+    """Cle de limitation de debit : compte connecte, cle d'organisation ou IP."""
+    uid = resolve_current_user_id()
+    if uid is not None:
+        return f"u:{uid}"
+    if g.get("org_id"):
+        return f"o:{g.org_id}"
+    return f"ip:{client_ip(request)}"
+
+
+def rate_limited(limiter):
+    """Renvoie 429 (avec Retry-After) quand l'identite courante depasse le
+    plafond du limiteur. A placer APRES le decorateur d'authentification."""
+    def deco(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if not limiter.hit(_identity_key()):
+                res = jsonify({"error": "trop de requetes, reessayez dans quelques minutes"})
+                res.headers["Retry-After"] = str(limiter.window)
+                return res, 429
+            return view(*args, **kwargs)
+        return wrapped
+    return deco
+
+
 @app.after_request
 def _security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -111,6 +195,17 @@ def _security_headers(response):
     # bloque l'affichage en iframe que pour le reste du site (anti clickjacking).
     if not request.path.startswith("/outlook-addin/"):
         response.headers.setdefault("X-Frame-Options", "DENY")
+        if response.mimetype == "text/html":
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    response.headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    # Pages personnelles et reponses d'API : jamais en cache (navigateur
+    # partage, cybercafe, proxy) - sinon le bouton "Precedent" apres une
+    # deconnexion reafficherait le tableau de bord de quelqu'un d'autre.
+    if not request.path.startswith("/static/") and (
+        request.path.startswith("/api/") or "user_id" in session
+    ):
+        response.headers.setdefault("Cache-Control", "no-store")
     if IS_PRODUCTION:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
@@ -144,21 +239,14 @@ SMTP_FROM_NAME = "FishGuard"
 APP_BASE_URL = os.getenv("APP_BASE_URL", "https://fishguard.me")
 
 
-_LAST_EMAIL_ATTEMPT = {"note": "aucune tentative recue depuis le dernier redemarrage du serveur"}
 
 
 def send_email(to_addr, subject, body_text):
     """Envoie un email simple en texte brut. Retourne True si l'envoi a
     reussi, False sinon (jamais d'exception qui remonterait jusqu'a
     l'utilisateur - une panne d'envoi ne doit pas casser le reste du site)."""
-    global _LAST_EMAIL_ATTEMPT
     if not (SMTP_USER and SMTP_PASSWORD):
         print("[EMAIL] SMTP_USER/SMTP_PASSWORD non configures - email non envoye.")
-        _LAST_EMAIL_ATTEMPT = {
-            "moment": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "destinataire": to_addr,
-            "resultat": "ECHEC - SMTP_USER/SMTP_PASSWORD non configures sur ce service",
-        }
         return False
     try:
         import smtplib
@@ -172,23 +260,9 @@ def send_email(to_addr, subject, body_text):
             server.starttls()
             server.login(SMTP_USER, SMTP_PASSWORD)
             server.sendmail(SMTP_USER, [to_addr], msg.as_string())
-        _LAST_EMAIL_ATTEMPT = {
-            "moment": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "destinataire": to_addr,
-            "smtp_user_utilise": SMTP_USER,
-            "smtp_host": SMTP_HOST,
-            "resultat": "SUCCES - email envoye sans erreur",
-        }
         return True
     except Exception as e:
-        print(f"[EMAIL] Echec d'envoi vers {to_addr}: {e}")
-        _LAST_EMAIL_ATTEMPT = {
-            "moment": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "destinataire": to_addr,
-            "smtp_user_utilise": SMTP_USER,
-            "smtp_host": SMTP_HOST,
-            "resultat": f"ECHEC - {type(e).__name__}: {e}",
-        }
+        print(f"[EMAIL] Echec d'envoi vers {mask_email(to_addr)}: {type(e).__name__}: {e}")
         return False
 
 
@@ -201,7 +275,7 @@ def create_email_token(user_id, purpose, hours_valid=24):
         conn = get_db()
         conn.execute(
             "INSERT INTO email_tokens (user_id, token, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
-            (user_id, token, purpose, expires_at, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            (user_id, hash_token(token), purpose, expires_at, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
         )
         conn.commit()
         conn.close()
@@ -215,8 +289,10 @@ def consume_email_token(token, purpose):
     with DB_LOCK:
         conn = get_db()
         row = conn.execute(
-            "SELECT * FROM email_tokens WHERE token = ? AND purpose = ?",
-            (token, purpose)
+            # Seule l'empreinte est stockee. Les jetons emis avant ce
+            # changement (en clair, valables 48 h au plus) restent acceptes.
+            "SELECT * FROM email_tokens WHERE token IN (?, ?) AND purpose = ?",
+            (hash_token(token), token, purpose)
         ).fetchone()
         if not row:
             conn.close()
@@ -240,7 +316,6 @@ def send_verification_email(user_id, email_addr):
     """Ne doit jamais faire planter l'appelant (inscription, changement
     d'email) : toute erreur ici est loggee et avalee, l'email est simplement
     considere comme non envoye."""
-    global _LAST_EMAIL_ATTEMPT
     try:
         token = create_email_token(user_id, "verify", hours_valid=48)
         link = f"{APP_BASE_URL}/verify-email/{token}"
@@ -254,12 +329,7 @@ def send_verification_email(user_id, email_addr):
         )
         return send_email(email_addr, "Confirmez votre adresse email — FishGuard", body)
     except Exception as e:
-        print(f"[EMAIL] send_verification_email a echoue pour {email_addr}: {e}")
-        _LAST_EMAIL_ATTEMPT = {
-            "moment": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "destinataire": email_addr,
-            "resultat": f"ECHEC AVANT send_email() - {type(e).__name__}: {e}",
-        }
+        print(f"[EMAIL] send_verification_email a echoue pour {mask_email(email_addr)}: {type(e).__name__}: {e}")
         return False
 
 
@@ -279,7 +349,7 @@ def send_password_reset_email(user_id, email_addr):
         )
         return send_email(email_addr, "Réinitialisation de votre mot de passe — FishGuard", body)
     except Exception as e:
-        print(f"[EMAIL] send_password_reset_email a echoue pour {email_addr}: {e}")
+        print(f"[EMAIL] send_password_reset_email a echoue pour {mask_email(email_addr)}: {type(e).__name__}: {e}")
         return False
 
 
@@ -295,6 +365,7 @@ def send_contact_message(name, from_email, subject, message_body):
     try:
         import smtplib
         from email.mime.text import MIMEText
+        name, from_email, subject = clean_header(name), clean_header(from_email), clean_header(subject)
         body = f"De : {name} <{from_email}>\n\n{message_body}"
         msg = MIMEText(body, "plain", "utf-8")
         msg["Subject"] = f"[FishGuard - Nous contacter] {subject}"
@@ -308,7 +379,7 @@ def send_contact_message(name, from_email, subject, message_body):
             server.sendmail(SMTP_USER, [SMTP_USER], msg.as_string())
         return True
     except Exception as e:
-        print(f"[EMAIL] Echec d'envoi du message de contact de {from_email}: {e}")
+        print(f"[EMAIL] Echec d'envoi du message de contact de {mask_email(from_email)}: {type(e).__name__}")
         return False
 
 
@@ -527,6 +598,14 @@ def init_db():
         # existait deja sans elle (comptes crees avant ce systeme).
         if "email_verified" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT FALSE")
+
+        # Version de session : incrementee a chaque changement ou
+        # reinitialisation du mot de passe, et sur "Deconnecter tous mes
+        # appareils". Toute session ouverte avec une version plus ancienne
+        # est refusee (le cookie de session Flask ne peut pas etre revoque
+        # autrement, puisqu'il est stocke chez le client).
+        if "session_version" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
 
         # Migration douce : ajoute la colonne user_id si la base existait deja
         # sans elle (installations anterieures a l'authentification).
@@ -818,15 +897,12 @@ def login_page():
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email_addr,)).fetchone()
         conn.close()
 
-    if not row or not check_password_hash(row["password_hash"], password):
+    password_ok = check_password_hash(row["password_hash"] if row else _DUMMY_PASSWORD_HASH, password)
+    if not row or not password_ok:
         return render_template("login.html", error="Email ou mot de passe incorrect."), 401
 
     LOGIN_EMAIL_LIMITER.reset(email_addr)
-    session.clear()  # nouvelle session a chaque connexion (anti fixation de session)
-    session.permanent = True
-    session["user_id"] = row["id"]
-    session["user_email"] = row["email"]
-    session["user_name"] = row["display_name"] or row["email"].split("@")[0]
+    _open_session(row)  # nouvelle session a chaque connexion (anti fixation de session)
 
     next_url = safe_next_url(request.args.get("next"), url_for("dashboard"))
     return redirect(next_url)
@@ -843,6 +919,8 @@ def register_page():
 
     if not email_addr or not password:
         return render_template("register.html", error="Email et mot de passe requis."), 400
+    if not EMAIL_RE.match(email_addr):
+        return render_template("register.html", error="Adresse email invalide."), 400
     if request.form.get("accept_terms") != "1":
         return render_template("register.html", error="Vous devez accepter les conditions générales et la politique de confidentialité."), 400
     if len(password) < MIN_PASSWORD_LENGTH:
@@ -885,11 +963,7 @@ def register_page():
             error="Une erreur technique est survenue. Réessayez dans quelques instants."
         ), 500
 
-    session.clear()
-    session.permanent = True
-    session["user_id"] = user_id
-    session["user_email"] = email_addr
-    session["user_name"] = display_name or email_addr.split("@")[0]
+    _open_session({"id": user_id, "email": email_addr, "display_name": display_name, "session_version": 0})
 
     threading.Thread(target=send_verification_email, args=(user_id, email_addr), daemon=True).start()
     return redirect(url_for("dashboard"))
@@ -943,7 +1017,7 @@ def reset_password_page(token):
     password = request.form.get("password", "")
     if len(password) < MIN_PASSWORD_LENGTH:
         return render_template("reset_password.html", token=token,
-                                error="Le mot de passe doit faire au moins 6 caractères."), 400
+                                error=f"Le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caractères."), 400
 
     user_id = consume_email_token(token, "reset")
     if not user_id:
@@ -953,6 +1027,8 @@ def reset_password_page(token):
         conn = get_db()
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                       (generate_password_hash(password), user_id))
+        # Si le compte a ete pirate, le pirate est deconnecte partout.
+        _revoke_sessions(conn, user_id)
         conn.commit()
         conn.close()
 
@@ -962,6 +1038,19 @@ def reset_password_page(token):
 
 @app.route("/logout")
 def logout():
+    session.clear()
+    return redirect(url_for("login_page"))
+
+
+@app.route("/settings/logout-everywhere", methods=["POST"])
+@login_required
+def logout_everywhere():
+    """Deconnecte tous les appareils (telephone perdu, cybercafe...)."""
+    with DB_LOCK:
+        conn = get_db()
+        _revoke_sessions(conn, session["user_id"])
+        conn.commit()
+        conn.close()
     session.clear()
     return redirect(url_for("login_page"))
 
@@ -983,7 +1072,7 @@ def admin_users():
     Reservee au tout premier compte cree (id=1), considere comme le
     proprietaire/administrateur du projet - les autres utilisateurs recoivent
     une erreur 403 s'ils essaient d'y acceder."""
-    if session["user_id"] != 1:
+    if not _is_fishguard_admin():
         return jsonify({"error": "acces reserve a l'administrateur"}), 403
 
     with DB_LOCK:
@@ -1051,6 +1140,10 @@ def regenerate_api_key():
 def change_email():
     new_email = request.form.get("new_email", "").strip().lower()
     password = request.form.get("current_password", "")
+    if not ACCOUNT_CHANGE_LIMITER.hit(f"u:{session['user_id']}"):
+        return _settings_with_error("Trop de tentatives. Réessayez dans 15 minutes.", 429)
+    if not EMAIL_RE.match(new_email):
+        return _settings_with_error("Adresse email invalide.")
 
     with DB_LOCK:
         conn = get_db()
@@ -1085,8 +1178,10 @@ def change_password():
     new_password = request.form.get("new_password", "")
     confirm_password = request.form.get("confirm_password", "")
 
+    if not ACCOUNT_CHANGE_LIMITER.hit(f"u:{session['user_id']}"):
+        return _settings_with_error("Trop de tentatives. Réessayez dans 15 minutes.", 429)
     if len(new_password) < MIN_PASSWORD_LENGTH:
-        return _settings_with_error("Le nouveau mot de passe doit contenir au moins 6 caracteres.")
+        return _settings_with_error(f"Le nouveau mot de passe doit contenir au moins {MIN_PASSWORD_LENGTH} caractères.")
     if new_password != confirm_password:
         return _settings_with_error("Les deux mots de passe ne correspondent pas.")
 
@@ -1100,6 +1195,8 @@ def change_password():
 
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                       (generate_password_hash(new_password), session["user_id"]))
+        # Les autres appareils sont deconnectes ; celui-ci reste connecte.
+        session["sv"] = _revoke_sessions(conn, session["user_id"])
         conn.commit()
         conn.close()
 
@@ -1109,24 +1206,16 @@ def change_password():
 @app.route("/settings/resend-verification", methods=["POST"])
 @login_required
 def resend_verification():
-    global _LAST_EMAIL_ATTEMPT
     with DB_LOCK:
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
         conn.close()
-    if user and not user["email_verified"]:
+    if user and not user["email_verified"] and EMAIL_SEND_LIMITER.hit(f"verif:{user['id']}"):
         threading.Thread(target=send_verification_email, args=(user["id"], user["email"]), daemon=True).start()
-    else:
-        _LAST_EMAIL_ATTEMPT = {
-            "moment": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "resultat": "resend_verification: envoi NON declenche",
-            "user_trouve": bool(user),
-            "email_verified_en_base": user["email_verified"] if user else None,
-        }
     return redirect(url_for("settings_page"))
 
 
-def _settings_with_error(message):
+def _settings_with_error(message, status=400):
     with DB_LOCK:
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
@@ -1135,7 +1224,7 @@ def _settings_with_error(message):
         ).fetchone()
         conn.close()
     return render_template("settings.html", user=user, mailbox=mailbox, error=message, saved=False,
-                            user_name=session.get("user_name")), 400
+                            user_name=session.get("user_name")), status
 
 
 @app.route("/settings/mailbox", methods=["POST"])
@@ -1223,7 +1312,17 @@ def contact_page():
     subject = request.form.get("subject", "").strip() or "(sans objet)"
     message_body = request.form.get("message", "").strip()
 
-    if not from_email or not message_body:
+    if not CONTACT_LIMITER.hit(f"u:{session['user_id']}"):
+        return render_template(
+            "contact.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            contact_email=contact_email,
+            sent=False, error="Vous avez déjà envoyé plusieurs messages. Réessayez dans une heure.",
+        ), 429
+    message_body = message_body[:5000]
+
+    if not from_email or not EMAIL_RE.match(from_email) or not message_body:
         return render_template(
             "contact.html",
             user_name=session.get("user_name"),
@@ -1528,6 +1627,7 @@ def api_feedback():
 
 @app.route("/api/analyze", methods=["POST"])
 @api_key_or_login_required
+@rate_limited(ANALYZE_LIMITER)
 def api_analyze():
     """Point d'entree generique : email, SMS simule, ou autre canal futur.
     Accepte soit une session navigateur (dashboard), soit une cle API en
@@ -1814,6 +1914,7 @@ def check_suspicious_filename(filename):
 
 @app.route("/api/analyze-attachment", methods=["POST"])
 @api_key_or_login_required
+@rate_limited(ATTACHMENT_LIMITER)
 def api_analyze_attachment():
     """Analyse une piece jointe (aujourd'hui : PDF) recue par email.
 
@@ -2045,6 +2146,7 @@ def _strip_url_params(url):
 
 @app.route("/api/analyze-page", methods=["POST"])
 @api_key_or_login_required
+@rate_limited(ANALYZE_LIMITER)
 def api_analyze_page():
     """Analyse continue d'une page web en cours de navigation (pas un simple lien
     clique) : combine l'analyse forensique du domaine avec des signaux que seul
@@ -2244,11 +2346,11 @@ def poll_one_mailbox(connection, seen_uids_by_conn):
                     f"Expediteur recidiviste : deja flagge {reputation['phishing_count']}/{reputation['total_count']} fois"
                 )
             save_analysis(result, user_id=user_id)
-            print(f"[IMAP] ({user}) Nouveau mail analyse: {result['label']} ({result['score']}) - {sender}")
+            print(f"[IMAP] (connexion #{conn_id}) Nouveau mail analyse: {result['label']} ({result['score']})")
 
         mail.logout()
     except Exception as e:
-        print(f"[IMAP] Erreur sur la boite {user} (connexion #{conn_id}): {e}")
+        print(f"[IMAP] Erreur sur la connexion #{conn_id}: {type(e).__name__}: {e}")
 
 
 def imap_poll_loop():
@@ -2331,6 +2433,8 @@ if __name__ == "__main__":
     # l'app via le Procfile - ce bloc n'est alors jamais execute.
     # Railway fournit l'adresse d'ecoute via la variable d'environnement PORT.
     port = int(os.environ.get("PORT", 5000))
-    debug_mode = os.environ.get("FLASK_DEBUG", "true").lower() == "true"
+    # Le debogueur Werkzeug permet d'executer du code a distance : jamais par
+    # defaut, seulement si FLASK_DEBUG=true est demande explicitement.
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
     print(f"[PhishGuard] Demarrage en local sur le port {port} (HTTP, pas de certificat necessaire)")
     app.run(host="0.0.0.0", port=port, debug=debug_mode, use_reloader=False)

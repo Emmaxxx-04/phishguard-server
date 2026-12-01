@@ -3,12 +3,15 @@ Protections transverses de l'application web FishGuard :
 - limitation de debit (anti force brute / anti abus de quota),
 - validation des redirections apres connexion (anti open-redirect),
 - verification d'origine des requetes modifiantes (anti CSRF),
-- configuration CORS restreinte.
+- configuration CORS restreinte,
+- en-tetes de securite (CSP...) et masquage des donnees personnelles dans
+  les journaux.
 
 Le limiteur est en memoire : suffisant tant que l'application tourne avec un
 seul worker gunicorn (cf. Procfile). Avec plusieurs workers/instances, il
 faudra le deplacer dans Redis ou Postgres.
 """
+import hashlib
 import os
 import threading
 import time
@@ -67,11 +70,66 @@ def safe_next_url(target, fallback):
 
 
 def client_ip(request):
-    """IP du client. Render place l'IP reelle en premier dans X-Forwarded-For."""
-    forwarded = request.headers.get("X-Forwarded-For", "")
+    """IP du client, utilisee comme cle de limitation de debit.
+
+    Le premier element de X-Forwarded-For est fourni par le client lui-meme :
+    un attaquant peut y mettre n'importe quoi pour changer d'"IP" a chaque
+    tentative. Si TRUSTED_PROXY_HOPS vaut N (nombre de proxys de confiance
+    devant l'application), on prend le N-ieme element en partant de la droite,
+    c'est-a-dire l'adresse ajoutee par notre propre proxy, impossible a forger.
+    Sans cette variable, on garde l'ancien comportement (premier element)."""
+    forwarded = [p.strip() for p in request.headers.get("X-Forwarded-For", "").split(",") if p.strip()]
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        hops = os.getenv("TRUSTED_PROXY_HOPS", "").strip()
+        if hops.isdigit() and int(hops) > 0:
+            return forwarded[max(len(forwarded) - int(hops), 0)]
+        return forwarded[0]
     return request.remote_addr or "inconnue"
+
+
+def mask_email(addr):
+    """Masque une adresse email pour les journaux : "kofi.mensah@gmail.com"
+    devient "k***@gmail.com". Les journaux de l'hebergeur ne doivent pas
+    contenir de donnees personnelles en clair (loi togolaise 2019-014)."""
+    if not addr or "@" not in str(addr):
+        return "***"
+    local, _, domain = str(addr).partition("@")
+    return f"{local[:1]}***@{domain}"
+
+
+def hash_token(token):
+    """Empreinte SHA-256 d'un jeton (lien de verification ou de
+    reinitialisation). On ne stocke que l'empreinte : une fuite de la base ne
+    donne pas de liens utilisables pour prendre le controle des comptes."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def clean_header(value, max_len=200):
+    """Retire les retours a la ligne d'une valeur destinee a un en-tete
+    d'email (Subject, Reply-To) : empeche l'injection d'en-tetes."""
+    return " ".join(str(value or "").split())[:max_len]
+
+
+# Politique de securite du contenu (CSP) : le navigateur refuse de charger
+# des scripts, styles ou polices venant d'ailleurs que les sources listees.
+# 'unsafe-inline' reste necessaire tant que les pages contiennent des scripts
+# et styles en ligne ; frame-ancestors, form-action, base-uri et object-src
+# apportent deja une vraie protection (clickjacking, vol de formulaire...).
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+PERMISSIONS_POLICY = "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
 
 
 def is_same_origin(request):
