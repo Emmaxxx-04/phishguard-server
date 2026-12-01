@@ -1,18 +1,21 @@
 /* =====================================================================
-   FishGuard · identite "Marche de nuit"
-   Indigo profond + safran (accent), piment (danger), lagon (sur), lilas.
+   FishGuard · identite "Marche de nuit", palette Aubergine
+   Violet sombre + safran (accent), piment (danger), lagon (sur), lilas.
    Ce fichier redefinit les jetons utilises par toutes les pages ; il est
    charge apres le <style> de chaque page, donc il l'emporte.
    ===================================================================== */
 :root{
-  --bg:#0F1030; --bg-deep:#0A0B24;
-  --panel:rgba(26,27,71,0.88); --panel-2:rgba(34,35,88,0.92); --line:#2E2F6E;
-  --text:#F3F1FF; --muted:#A9A7D6; --muted-dim:#7674A8;
+  /* Palette "Aubergine" : fond violet sombre. Pour changer de fond, il suffit
+     de modifier ce bloc (et --wax-1, la couleur sombre du bandeau). */
+  --bg:#190F21; --bg-deep:#110917;
+  --panel:rgba(38,23,50,0.90); --panel-2:rgba(48,30,62,0.93); --line:#46305A;
+  --text:#F8F1FA; --muted:#BEA9CB; --muted-dim:#8B7499;
   --danger:#FF5A3C; --warn:#FFB020; --safe:#4FE0C2;
-  --accent:#FFC53D; --accent-2:#C9C6FF; --on-accent:#0F1030;
-  --lagon:#4FE0C2; --piment:#FF5A3C; --lilas:#C9C6FF; --safran:#FFC53D;
-  --grad-1:rgba(79,224,194,0.10); --grad-2:rgba(255,90,60,0.08);
+  --accent:#FFC53D; --accent-2:#E3C9F2; --on-accent:#190F21;
+  --lagon:#4FE0C2; --piment:#FF5A3C; --lilas:#E3C9F2; --safran:#FFC53D;
+  --grad-1:rgba(227,201,242,0.08); --grad-2:rgba(255,90,60,0.06);
   --warn-bg:rgba(255,176,32,0.10);
+  --wax-1:#5B2E7A;
   --shadow-soft:0 20px 50px -30px rgba(0,0,0,0.75);
   --f-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
   --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -20,15 +23,16 @@
   color-scheme:dark;
 }
 [data-theme="light"]{
-  --bg:#F4F2FF; --bg-deep:#E8E5FA;
-  --panel:rgba(255,255,255,0.90); --panel-2:#ECE9FC; --line:#D6D2F0;
-  --text:#17163A; --muted:#55547A; --muted-dim:#8583AE;
+  --bg:#F8F2FA; --bg-deep:#EEE4F2;
+  --panel:rgba(255,255,255,0.90); --panel-2:#F0E6F4; --line:#DDCDE4;
+  --text:#24142E; --muted:#5E4A69; --muted-dim:#8F7B9A;
   --danger:#D9402A; --warn:#A15C00; --safe:#127A63;
-  --accent:#B5650D; --accent-2:#4B47B8; --on-accent:#FFFFFF;
-  --lagon:#127A63; --piment:#D9402A; --lilas:#4B47B8; --safran:#B5650D;
-  --grad-1:rgba(75,71,184,0.08); --grad-2:rgba(217,64,42,0.06);
+  --accent:#B5650D; --accent-2:#6B2E8C; --on-accent:#FFFFFF;
+  --lagon:#127A63; --piment:#D9402A; --lilas:#6B2E8C; --safran:#B5650D;
+  --grad-1:rgba(107,46,140,0.08); --grad-2:rgba(217,64,42,0.06);
   --warn-bg:rgba(161,92,0,0.08);
-  --shadow-soft:0 20px 44px -30px rgba(23,22,58,0.22);
+  --wax-1:#5B2E7A;
+  --shadow-soft:0 20px 44px -30px rgba(36,20,46,0.22);
   color-scheme:light;
 }
 
@@ -38,7 +42,7 @@ body::before{
   content:""; position:fixed; left:0; right:0; top:0; height:5px; z-index:200; pointer-events:none;
   background:
     radial-gradient(circle at 5px 2.5px, var(--safran) 0 1.6px, transparent 2.2px) 0 0/10px 5px,
-    linear-gradient(90deg, #2B2C8C 0 25%, #FF5A3C 25% 50%, #2B2C8C 50% 75%, #1E8A6A 75%) 0 0/40px 5px;
+    linear-gradient(90deg, var(--wax-1) 0 25%, #FF5A3C 25% 50%, var(--wax-1) 50% 75%, #1E8A6A 75%) 0 0/40px 5px;
   animation:fg-wax 30s linear infinite;
 }
 @keyframes fg-wax{to{background-position:400px 0, 400px 0}}
@@ -115,8 +119,8 @@ button:not(:disabled):active, .btn:active, .nav-btn:active{transform:translateY(
 .sonar-item time{font:500 11px var(--f-mono); color:var(--muted); flex:0 0 auto}
 .sonar-item span{display:block; flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
 .sonar-item b{flex:0 0 auto; margin-left:auto; font:800 10.5px var(--f-display); background:var(--piment); color:#fff; padding:3px 9px; border-radius:999px}
-.sonar-item.warn b{background:var(--warn); color:#0F1030}
-.sonar-item.ok b{background:var(--lagon); color:#0F1030}
+.sonar-item.warn b{background:var(--warn); color:#190F21}
+.sonar-item.ok b{background:var(--lagon); color:#190F21}
 .sonar-empty{color:var(--muted-dim); font:400 12.5px var(--f-mono); padding:10px 0}
 .sonar-blip.left span{left:auto; right:14px}
 .sonar-blip.ok{background:var(--lagon); width:8px; height:8px; margin:-4px 0 0 -4px; animation-name:fg-echo-ok}
