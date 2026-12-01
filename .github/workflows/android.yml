@@ -2,7 +2,7 @@ name: Appli Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
     paths: ["fishguard-mobile/**", ".github/workflows/android.yml"]
   pull_request:
     paths: ["fishguard-mobile/**", ".github/workflows/android.yml"]
