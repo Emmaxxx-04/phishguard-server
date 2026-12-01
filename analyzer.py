@@ -106,20 +106,63 @@ SUSPICIOUS_LINK_PATTERNS = [
 GENERIC_GREETING = ["cher client", "cher(e) utilisateur", "cher abonne", "cher(e) client"]
 
 
+def _normalize_with_map(text: str):
+    """Comme normalize_text, mais garde pour chaque caractere normalise sa
+    position dans le texte d'origine : les regles tournent sur le texte
+    normalise, et on peut quand meme surligner le passage exact dans le
+    message tel que l'utilisateur l'a colle."""
+    out, index = [], []
+    prev_space = False
+    for i, ch in enumerate(text):
+        for c in unicodedata.normalize("NFD", ch.lower()):
+            if unicodedata.category(c) == "Mn":
+                continue
+            if c.isspace():
+                if prev_space:
+                    continue
+                c, prev_space = " ", True
+            else:
+                prev_space = False
+            out.append(c)
+            index.append(i)
+    return "".join(out), index
+
+
 def normalize_text(text: str) -> str:
     """Minuscules, sans accents, espaces normalises : "Immédiatement" et
     "immediatement" doivent declencher la meme regle."""
-    t = unicodedata.normalize("NFD", text.lower())
-    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
-    return re.sub(r"\s+", " ", t)
+    return _normalize_with_map(text)[0]
 
 
-def rule_based_score(text: str):
-    t = normalize_text(text)
-    reasons = []
-    score = 0.0
+def _word_spans(t: str, words):
+    """Positions des mots-cles presents dans t. On prefere une occurrence
+    en mot entier ("otr" ne doit pas surligner "votre")."""
+    spans = []
+    for w in words:
+        found = [m.span() for m in re.finditer(r"(?<!\w)" + re.escape(w) + r"(?!\w)", t)]
+        if not found and w in t:
+            i = t.index(w)
+            found = [(i, i + len(w))]
+        spans.extend(found)
+    return spans
+
+
+def _pattern_spans(pattern, t: str):
+    return [m.span() for m in pattern.finditer(t) if m.end() > m.start()]
+
+
+def _rule_hits(t: str):
+    """Regles explicables appliquees au texte NORMALISE t. Chaque indice
+    trouve donne : sa categorie, son poids dans le score, la raison affichee
+    et les passages du texte qui l'ont declenche."""
+    hits = []
+
+    def hit(key, weight, reason, spans):
+        hits.append({"key": key, "weight": weight, "reason": reason, "spans": spans})
+
     security_advice = bool(SECURITY_ADVICE_PATTERN.search(t))
 
+    urgency = []
     for w in URGENCY_WORDS:
         # "Ce code expire dans 5 minutes. Ne le partagez jamais" : message
         # de securite legitime, l'expiration n'y est pas une pression.
@@ -129,70 +172,235 @@ def rule_based_score(text: str):
             # "action requise" precede d'une negation (aucune/pas/sans) = pas suspect
             if w == "action requise" and re.search(r"(aucune|pas d[e']|sans)\s+action\s+requise", t):
                 continue
-            score += 0.15
-            reasons.append(f"Langage d'urgence detecte (\"{w}\")")
-            break
+            urgency.append(w)
+    if urgency:
+        hit("urgency", 0.15, f"Langage d'urgence detecte (\"{urgency[0]}\")", _word_spans(t, urgency))
 
     if not security_advice:
-        for w in CREDENTIAL_REQUEST_WORDS:
-            if w in t:
-                score += 0.30
-                reasons.append(f"Demande d'information sensible (\"{w}\")")
-                break
+        creds = [w for w in CREDENTIAL_REQUEST_WORDS if w in t]
+        if creds:
+            hit("credentials", 0.30, f"Demande d'information sensible (\"{creds[0]}\")", _word_spans(t, creds))
 
         if CREDENTIAL_ACTION_PATTERN.search(t):
-            score += 0.30
-            reasons.append("Demande explicite de saisir ou d'envoyer un mot de passe, un code ou un PIN")
+            hit("credentials", 0.30, "Demande explicite de saisir ou d'envoyer un mot de passe, un code ou un PIN",
+                _pattern_spans(CREDENTIAL_ACTION_PATTERN, t))
 
     if WRONG_TRANSFER_PATTERN.search(t):
-        score += 0.35
-        reasons.append("Scenario du transfert « envoye par erreur » a rembourser — arnaque Mobile Money tres repandue")
+        hit("wrong_transfer", 0.35,
+            "Scenario du transfert « envoye par erreur » a rembourser — arnaque Mobile Money tres repandue",
+            _pattern_spans(WRONG_TRANSFER_PATTERN, t))
 
-    if REWARD_AMOUNT_PATTERN.search(t) or (any(w in t for w in SURVEY_WORDS) and re.search(r"gagne|cadeau|recevez|win|gift", t)):
-        score += 0.30
-        reasons.append("Promesse d'argent ou de forfait gratuit (faux sondage, faux anniversaire de marque)")
+    survey = [w for w in SURVEY_WORDS if w in t]
+    survey_gain = re.search(r"gagne|cadeau|recevez|win|gift", t)
+    if REWARD_AMOUNT_PATTERN.search(t) or (survey and survey_gain):
+        spans = _pattern_spans(REWARD_AMOUNT_PATTERN, t)
+        if survey and survey_gain:
+            spans += _word_spans(t, survey) + [survey_gain.span()]
+        hit("reward", 0.30, "Promesse d'argent ou de forfait gratuit (faux sondage, faux anniversaire de marque)", spans)
 
     if CALLBACK_PATTERN.search(t):
-        if any(w in t for w in OFFICIAL_IMPERSONATION_WORDS):
-            score += 0.40
-            reasons.append("Se presente comme une administration ou un service officiel et demande de rappeler un numero de telephone ordinaire — les vraies administrations ne procedent pas ainsi")
+        spans = _pattern_spans(CALLBACK_PATTERN, t)
+        officials = [w for w in OFFICIAL_IMPERSONATION_WORDS if w in t]
+        if officials:
+            hit("fake_official", 0.40,
+                "Se presente comme une administration ou un service officiel et demande de rappeler un numero de telephone ordinaire — les vraies administrations ne procedent pas ainsi",
+                spans + _word_spans(t, [w for w in officials if re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", t)]))
         else:
-            score += 0.15
-            reasons.append("Demande de rappeler un numero de telephone")
+            hit("callback", 0.15, "Demande de rappeler un numero de telephone", spans)
 
     if JOB_SCAM_PATTERN.search(t):
-        score += 0.30
-        reasons.append("Annonce de recrutement massif ou d'emploi facile — schema frequent de fausse offre d'emploi")
+        hit("job", 0.30,
+            "Annonce de recrutement massif ou d'emploi facile — schema frequent de fausse offre d'emploi",
+            _pattern_spans(JOB_SCAM_PATTERN, t))
 
-    for w in REWARD_SCAM_WORDS:
-        if w in t:
-            score += 0.20
-            reasons.append(f"Promesse de gain suspecte (\"{w}\")")
-            break
+    rewards = [w for w in REWARD_SCAM_WORDS if w in t]
+    if rewards:
+        hit("reward", 0.20, f"Promesse de gain suspecte (\"{rewards[0]}\")", _word_spans(t, rewards))
 
-    for w in BUSINESS_SCAM_WORDS:
-        if w in t:
-            score += 0.20
-            reasons.append(f"Formulation typique d'arnaque professionnelle (\"{w}\")")
-            break
+    business = [w for w in BUSINESS_SCAM_WORDS if w in t]
+    if business:
+        hit("business", 0.20, f"Formulation typique d'arnaque professionnelle (\"{business[0]}\")", _word_spans(t, business))
 
     for pat in SUSPICIOUS_LINK_PATTERNS:
         if re.search(pat, t):
-            score += 0.25
-            reasons.append(f"Lien/domaine suspect (motif: {pat})")
+            spans = [m.span() for m in re.finditer(r"(?:https?://)?\S*(?:" + pat + r")\S*", t)]
+            hit("link", 0.25, f"Lien/domaine suspect (motif: {pat})", spans)
             break
 
-    for w in GENERIC_GREETING:
-        if w in t:
-            score += 0.05
-            reasons.append("Formule de salutation generique (non personnalisee)")
-            break
+    greetings = [w for w in GENERIC_GREETING if w in t]
+    if greetings:
+        hit("greeting", 0.05, "Formule de salutation generique (non personnalisee)", _word_spans(t, greetings[:1]))
 
     if re.search(r"https?://[^\s]+", t) and ("compte" in t or "verif" in t or "connexion" in t):
-        score += 0.10
-        reasons.append("Lien combine a une demande liee au compte")
+        hit("link", 0.10, "Lien combine a une demande liee au compte",
+            [m.span() for m in re.finditer(r"https?://[^\s]+", t)])
 
-    return min(score, 1.0), reasons
+    return hits
+
+
+def rule_based_score(text: str):
+    hits = _rule_hits(normalize_text(text))
+    score = sum(h["weight"] for h in hits)
+    return min(score, 1.0), [h["reason"] for h in hits]
+
+
+# --- Explications lisibles : une fiche par categorie d'indice ---------------
+# Affichees dans « Vérifier un message » et renvoyees par /api/analyze. Le
+# niveau (high/medium/low) donne la couleur du surlignage.
+INDICATORS = {
+    "credentials": ("high", "Demande de code secret",
+                    "On vous demande un code PIN, un mot de passe ou le code reçu par SMS. Aucun opérateur ni aucune banque "
+                    "ne le demande jamais : celui qui l'obtient peut vider votre compte."),
+    "wrong_transfer": ("high", "« Envoyé par erreur »",
+                       "Le faux transfert : l'escroc envoie un faux SMS de dépôt, puis vous supplie de « rembourser ». "
+                       "Vérifiez votre solde réel avec le code USSD de votre opérateur, jamais à partir du message."),
+    "fake_official": ("high", "Fausse administration",
+                      "Le message se présente comme une administration ou un service officiel et demande de rappeler un "
+                      "numéro de portable ordinaire. Les vraies administrations ne procèdent pas ainsi."),
+    "fake_operator_number": ("high", "Numéro personnel déguisé en opérateur",
+                             "Le message parle au nom de Flooz, TMoney, MoMo ou d'un opérateur, mais donne un numéro de "
+                             "portable ordinaire. Les opérateurs n'utilisent que leurs numéros courts officiels."),
+    "link": ("medium", "Lien suspect",
+             "Le lien ne mène pas au site officiel : domaine imité, extension à risque ou adresse raccourcie qui cache "
+             "la vraie destination. N'y entrez jamais vos identifiants."),
+    "reward": ("medium", "Gain trop beau pour être vrai",
+               "Faux sondage, faux anniversaire de marque, faux tirage : on vous promet de l'argent ou un forfait pour "
+               "récupérer vos informations ou vous faire payer des « frais »."),
+    "job": ("medium", "Fausse offre d'emploi",
+            "Recrutement massif, travail facile, frais d'inscription : le schéma classique de la fausse offre d'emploi."),
+    "business": ("medium", "Arnaque au virement ou à la facture",
+                 "Virement urgent, facture impayée, nouveau compte bancaire, secret demandé : vérifiez toujours par un "
+                 "autre moyen avant de payer."),
+    "urgency": ("medium", "Pression du temps",
+                "« Urgent », « bloqué », « sous 24h » : l'escroc vous presse pour vous empêcher de réfléchir ou de "
+                "vérifier. Un vrai service vous laisse le temps."),
+    "callback": ("low", "Numéro à rappeler",
+                 "Le message vous demande d'appeler un numéro. Si vous ne connaissez pas l'expéditeur, cherchez vous-même "
+                 "le numéro officiel."),
+    "greeting": ("low", "Salutation impersonnelle",
+                 "« Cher client » : l'expéditeur ne connaît pas votre nom. Votre opérateur ou votre banque, si."),
+    "ml": ("low", "Vocabulaire typique des arnaques",
+           "Notre modèle, entraîné sur plus de 5 600 messages réels, reconnaît ces mots comme fréquents dans les arnaques."),
+}
+_LEVEL_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+# Marques Mobile Money / operateurs et numero de portable ordinaire (Togo :
+# 8 chiffres commencant par 7 ou 9, avec ou sans +228).
+OPERATOR_WORDS = ["flooz", "tmoney", "t-money", "momo", "mobile money", "moov", "togocom", "togocel", "yas", "mixx", "mtn", "orange money", "wave"]
+PERSONAL_NUMBER_PATTERN = re.compile(r"(?<!\d)(?:\+?228[ .-]?)?[79]\d[ .-]?\d{2}[ .-]?\d{2}[ .-]?\d{2}(?!\d)")
+
+# Mots trop courants pour servir d'explication, meme si le modele les pese.
+ML_EXTRA_STOPWORDS = {
+    "sera", "seront", "etre", "avez", "avoir", "votre", "vos", "notre", "nos", "mon", "mes", "ton", "tes",
+    "est", "sont", "ete", "cette", "this", "that", "your", "with", "have", "will", "from", "the", "and", "you",
+    "compte", "account", "bonjour", "merci", "hello",
+}
+
+ADVICE = {
+    "PHISHING": [
+        "Ne répondez pas et ne cliquez sur aucun lien.",
+        "Ne donnez jamais votre code PIN ni un code reçu par SMS, même à quelqu'un qui dit être un agent.",
+        "Vérifiez votre solde ou votre compte avec le code USSD officiel de votre opérateur.",
+        "Bloquez l'expéditeur, puis supprimez le message.",
+    ],
+    "SUSPECT": [
+        "Ne cliquez pas et ne rappelez pas le numéro indiqué tout de suite.",
+        "Contactez le service concerné par son numéro officiel, que vous cherchez vous-même.",
+        "En cas de doute, montrez le message à un proche avant d'agir.",
+    ],
+    "LEGITIME": [
+        "Rien d'inquiétant détecté, mais restez attentif : ne partagez jamais votre code PIN.",
+    ],
+}
+
+
+def _to_original(spans, index, length):
+    """Convertit des positions du texte normalise en positions du texte d'origine."""
+    out = []
+    for s, e in spans:
+        if s >= e or s >= len(index):
+            continue
+        out.append((index[s], min(index[e - 1] + 1, length)))
+    return out
+
+
+def _segments(text, marks):
+    """Decoupe le texte en morceaux, chacun surligne (cle d'indice) ou non.
+    En cas de chevauchement, l'indice le plus grave l'emporte. On renvoie des
+    morceaux de texte plutot que des positions : en JavaScript, les emojis
+    decaleraient des positions calculees en Python."""
+    owner = [None] * len(text)
+    # Du moins grave au plus grave ; un lien reste surligne d'un seul tenant
+    # (la marque imitee dans "flooz-verif.xyz" fait partie du lien).
+    order = lambda m: (m[0] == "link", -_LEVEL_ORDER[INDICATORS[m[0]][0]])
+    for key, spans in sorted(marks, key=order):
+        for s, e in spans:
+            for i in range(s, e):
+                owner[i] = key
+    segs = []
+    for i, ch in enumerate(text):
+        if segs and segs[-1]["k"] == owner[i]:
+            segs[-1]["t"] += ch
+        else:
+            segs.append({"t": ch, "k": owner[i]})
+    return segs
+
+
+def explain_message(text, hits, url_reasons, domains, ml_words, label):
+    """Fiches d'explication et texte surligne pour un message analyse."""
+    t, index = _normalize_with_map(text)
+    by_key = {}
+    for h in hits:
+        entry = by_key.setdefault(h["key"], {"spans": [], "details": []})
+        entry["spans"] += h["spans"]
+        entry["details"].append(h["reason"])
+
+    # Liens juges suspects par l'analyse forensique du domaine
+    if url_reasons:
+        entry = by_key.setdefault("link", {"spans": [], "details": []})
+        entry["details"] += url_reasons
+        for d in domains:
+            entry["spans"] += [m.span() for m in re.finditer(r"(?:https?://)?\S*" + re.escape(d) + r"\S*", t)]
+
+    # Numero de portable ordinaire dans un message qui parle au nom d'un
+    # operateur. Seulement pour expliquer un message deja suspect : un vrai
+    # recu Flooz mentionne aussi le numero de l'envoyeur.
+    # Un particulier qui ecrit a la premiere personne (faux transfert) ne
+    # se fait pas passer pour l'operateur : on ne le signale pas ici.
+    first_person = re.search(r"(?<!\w)(je|j'|moi)(?!\w)", t)
+    if label != "LEGITIME" and not first_person and "wrong_transfer" not in by_key:
+        ops = [w for w in OPERATOR_WORDS if re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", t)]
+        numbers = _pattern_spans(PERSONAL_NUMBER_PATTERN, t)
+        if ops and numbers:
+            by_key.setdefault("fake_operator_number", {"spans": [], "details": []})["spans"] += numbers + _word_spans(t, ops)
+
+    if ml_words:
+        # Seulement les mots que les regles n'ont pas deja expliques.
+        taken = [s for e in by_key.values() for s in e["spans"]]
+        spans = []
+        for w in ml_words:
+            if w in ML_EXTRA_STOPWORDS or len(w) < 4:
+                continue
+            for m in re.finditer(r"(?<!\w)" + re.escape(w) + r"(?!\w)", t):
+                if not any(m.start() < e and s < m.end() for s, e in taken):
+                    spans.append(m.span())
+        if spans:
+            by_key.setdefault("ml", {"spans": [], "details": []})["spans"] += spans
+
+    indicators, marks = [], []
+    for key in sorted(by_key, key=lambda k: _LEVEL_ORDER[INDICATORS[k][0]]):
+        level, title, why = INDICATORS[key]
+        spans = sorted(set(_to_original(by_key[key]["spans"], index, len(text))))
+        excerpts, seen = [], set()
+        for s, e in spans:
+            piece = text[s:e].strip()
+            if piece and piece.lower() not in seen:
+                seen.add(piece.lower())
+                excerpts.append(piece)
+        indicators.append({"key": key, "level": level, "title": title, "why": why, "excerpts": excerpts[:4]})
+        marks.append((key, spans))
+
+    return indicators, _segments(text, marks), ADVICE[label]
 
 
 def is_known_scam_scenario(text: str) -> bool:
@@ -270,13 +478,16 @@ class PhishingAnalyzer:
             reasons = list(url_reasons)
             ml_score = None
         else:
-            rule_score, reasons = rule_based_score(text)
+            hits = _rule_hits(normalize_text(text))
+            rule_score = min(sum(h["weight"] for h in hits), 1.0)
+            reasons = [h["reason"] for h in hits]
 
             url_score, url_reasons, domains = analyze_urls(text)
             rule_score = min(rule_score + url_score, 1.0)
             reasons.extend(url_reasons)
 
             ml_score = None
+            ml_words = []
             if self.model is not None:
                 X = self.vectorizer.transform([text])
                 proba = self.model.predict_proba(X)[0]
@@ -292,6 +503,7 @@ class PhishingAnalyzer:
                     final_score = max(final_score, 0.35)
                 if ml_score >= 0.45:
                     top_words = self._top_contributing_words(text)
+                    ml_words = top_words
                     if top_words:
                         reasons.append(f"Modele ML — mots les plus suspects: {', '.join(top_words)} (score: {ml_score:.2f})")
                     else:
@@ -309,7 +521,7 @@ class PhishingAnalyzer:
         if not reasons:
             reasons.append("Aucun indicateur de risque detecte")
 
-        return {
+        result = {
             "channel": channel,
             "text": text,
             "score": round(final_score, 2),
@@ -317,3 +529,8 @@ class PhishingAnalyzer:
             "reasons": reasons,
             "domains": domains,
         }
+        if not url_only:
+            # Explication lisible : fiches par indice + texte surligne.
+            result["indicators"], result["segments"], result["advice"] = explain_message(
+                text, hits, url_reasons, domains, ml_words, label)
+        return result

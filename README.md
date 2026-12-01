@@ -33,6 +33,7 @@ Projet réalisé dans le cadre de la compétition **JPOPE 2026** (iP Net Institu
 - **Détection de campagnes coordonnées** — corrèle plusieurs signalements pour identifier une attaque coordonnée plutôt qu'un message isolé, avec un seuil de confirmation à sources distinctes
 - **Enrichissement optionnel** via VirusTotal (réputation ~70 antivirus) et URLScan.io (capture d'écran en direct), jamais dans le flux critique
 - **Boucle d'amélioration continue** — correction manuelle des alertes, alimentant un futur ré-entraînement du modèle
+- **Vérifier un message** (`/check-message`) : collez un SMS ou un message, FishGuard donne le verdict, surligne les passages suspects et explique chacun (code demandé, faux transfert, fausse administration, lien, urgence…). `/api/analyze` renvoie aussi `indicators`, `segments` et `advice`.
 - **Vérificateur de site** (`/check-url`) et **auto-diagnostic de sécurité** (`/security-checkup`) accessibles sans installation
 - **Architecture manager/agent** — un moteur central, plusieurs clients légers (navigateur, mobile, email, Outlook), déployable pour un particulier comme pour une entreprise
 
