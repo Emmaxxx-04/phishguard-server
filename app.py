@@ -1278,6 +1278,12 @@ def disconnect_mailbox():
     return redirect(url_for("settings_page"))
 
 
+@app.route("/check-message")
+def check_message_page():
+    """Coller un SMS ou un message : verdict explique, passages surlignes."""
+    return render_template("check_message.html", user_name=session.get("user_name"))
+
+
 @app.route("/check-url")
 def check_url_page():
     return render_template("check_url.html", user_name=session.get("user_name"))

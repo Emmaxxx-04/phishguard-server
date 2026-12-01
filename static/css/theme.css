@@ -142,6 +142,7 @@ button:not(:disabled):active, .btn:active, .nav-btn:active{transform:translateY(
 .nav-link:hover svg{transform:scale(1.18) rotate(-8deg); color:var(--accent)}
 .nav-link[href="/check-url"]:hover svg{transform:scale(1.15) translate(-1px,-1px) rotate(-12deg)}
 .nav-link[href="/check-qr"]:hover svg{transform:scale(1.15) rotate(90deg)}
+.nav-link[href="/check-message"]:hover svg{animation:fg-wiggle .5s ease}
 .nav-link[href="/security-checkup"]:hover svg{animation:fg-shield .6s ease}
 .nav-link[href="/settings"]:hover svg{transform:rotate(90deg)}
 .nav-link[href="/contact"]:hover svg{animation:fg-wiggle .5s ease}
