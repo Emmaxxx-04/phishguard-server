@@ -1,6 +1,6 @@
 # Extension FishGuard (Chrome, Manifest V3)
 
-Version 1.1.0.
+Version 1.2.0.
 
 ## Ce qu'elle protège
 
@@ -18,6 +18,8 @@ Au-delà de 85 % de risque, l'onglet est fermé, remplacé par une page d'averti
 1. `chrome://extensions` → activer le **mode développeur**
 2. **Charger l'extension non empaquetée** → choisir ce dossier `extension/`
 3. La page de réglages s'ouvre : cliquer **Récupérer ma clé automatiquement** (être connecté sur fishguard.me)
+
+Le serveur crée alors une clé dédiée à ce navigateur (visible et révocable dans Réglages > Connexions) et ne la renvoie qu'une seule fois : il n'en garde que l'empreinte. Une reconnexion remplace et révoque l'ancienne clé de ce navigateur.
 
 Sans clé API, l'extension ne contacte pas le serveur : seule l'analyse locale des messageries fonctionne.
 

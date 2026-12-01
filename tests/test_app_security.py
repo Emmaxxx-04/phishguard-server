@@ -32,7 +32,7 @@ def test_force_brute_limitee(client, user):
 def test_csrf_post_cross_site_refuse(client, user):
     email, password, _ = user
     login(client, email, password)
-    res = client.post("/settings/regenerate-key", headers={"Origin": "https://pirate.example"})
+    res = client.post("/settings/api-keys", data={"name": "x"}, headers={"Origin": "https://pirate.example"})
     assert res.status_code == 403
 
 
