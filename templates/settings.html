@@ -398,7 +398,7 @@
   .settings-card input:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent);}
   .settings-card button{
     width:100%; margin-top:20px; background:var(--accent);
-    color:#0F1030; border:none; border-radius:9px; padding:12.5px; font-weight:700; font-size:13.5px;
+    color:var(--on-accent,#0F1030); border:none; border-radius:9px; padding:12.5px; font-weight:700; font-size:13.5px;
     cursor:pointer; box-shadow:0 8px 20px -10px rgba(79,224,194,0.5); transition:transform .1s ease, box-shadow .15s ease;
   }
   .settings-card button:hover{transform:translateY(-1px); box-shadow:0 10px 24px -8px rgba(79,224,194,0.65);}
@@ -428,6 +428,108 @@
     border-radius:9px; padding:10px 12px; font-size:13px; margin-bottom:16px;
   }
   .settings-card code{font-family:'JetBrains Mono',monospace; background:var(--panel-2); padding:1px 6px; border-radius:5px; font-size:12px;}
+
+  /* =========================================================
+     Reglages en onglets : carte profil en haut, puis trois
+     sections (Compte & securite, Connexions, Mes donnees) en
+     grille de deux colonnes.
+     ========================================================= */
+  .settings-wrap{max-width:1040px;}
+  .st-kicker{font:600 10.5px var(--f-mono,'JetBrains Mono'),monospace; text-transform:uppercase; letter-spacing:.09em; color:var(--accent); margin-bottom:4px;}
+  .settings-title-row h1{font-size:28px; font-weight:800; letter-spacing:-.02em;}
+
+  .st-hero{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:24px; align-items:center; position:relative; overflow:hidden;
+    background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:24px 26px; margin-bottom:22px; box-shadow:var(--shadow-soft); backdrop-filter:blur(10px);
+    animation:fg-rise .5s cubic-bezier(.2,.8,.2,1) both;}
+  .st-hero::before{content:""; position:absolute; left:-60px; top:-90px; width:260px; height:260px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);}
+  @media(max-width:820px){ .st-hero{grid-template-columns:1fr;} }
+  .st-profile{display:flex; align-items:center; gap:18px; min-width:0; position:relative;}
+  .st-avatar{width:76px; height:76px; border-radius:50%; flex:0 0 auto; padding:3px; position:relative;
+    background:conic-gradient(from 0deg, var(--safran), var(--piment), var(--lilas), var(--lagon), var(--safran)); animation:fg-spin 9s linear infinite;}
+  .st-avatar span{display:flex; width:100%; height:100%; border-radius:50%; align-items:center; justify-content:center; background:var(--bg);
+    font:800 30px var(--f-display,'Bricolage Grotesque'),sans-serif; color:var(--accent); animation:fg-spin 9s linear infinite reverse;}
+  .st-id{min-width:0;}
+  .st-name{font:800 22px var(--f-display,'Bricolage Grotesque'),sans-serif; letter-spacing:-.02em;}
+  .st-mail{font:500 12.5px var(--f-mono,'JetBrains Mono'),monospace; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .st-tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
+  .st-tag{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--muted); background:var(--panel-2); border:1px solid var(--line); padding:4px 10px; border-radius:999px;}
+  .st-tag i{width:7px; height:7px; border-radius:50%; background:currentColor;}
+  .st-tag.ok{color:var(--safe); border-color:color-mix(in srgb, var(--safe) 40%, transparent);}
+  .st-tag.warn{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent);}
+  .st-tag.warn i{animation:fg-blink 1.4s steps(2) infinite;}
+
+  .st-protect{display:flex; align-items:center; gap:18px; background:var(--panel-2); border:1px solid var(--line); border-radius:18px; padding:14px 18px; position:relative;}
+  .st-ring{position:relative; width:78px; height:78px; flex:0 0 auto;}
+  .st-ring svg{width:100%; height:100%; transform:rotate(-90deg);}
+  .st-ring circle{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1) .2s, stroke .4s;}
+  .st-ring b{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:800 17px var(--f-display,'Bricolage Grotesque'),sans-serif;}
+  .st-protect-title{font:600 10px var(--f-mono,'JetBrains Mono'),monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:6px;}
+  .st-todo{display:flex; align-items:center; gap:9px; width:100%; box-shadow:none; font-weight:500; background:none; border:none; padding:4px 0; margin:0; color:var(--text); font:500 13px var(--f-body,'Inter'),sans-serif; text-align:left; cursor:pointer; text-decoration:none; transition:transform .2s, color .2s;}
+  .st-todo:hover{transform:translateX(4px); color:var(--accent);}
+  .st-todo i{flex:0 0 auto; width:18px; height:18px; border-radius:6px; border:1.5px solid var(--muted-dim); position:relative; transition:background .3s, border-color .3s;}
+  .st-todo.done{color:var(--muted); text-decoration:line-through; text-decoration-color:color-mix(in srgb, var(--muted) 50%, transparent);}
+  .st-todo.done i{background:var(--safe); border-color:var(--safe);}
+  .st-todo.done i::after{content:""; position:absolute; left:5px; top:1.5px; width:4px; height:8px; border:solid var(--on-accent,#0F1030); border-width:0 2px 2px 0; transform:rotate(45deg);}
+  .st-todo small{font:600 10.5px var(--f-mono,'JetBrains Mono'),monospace; color:var(--muted); margin-left:4px; text-decoration:none; display:inline-block;}
+
+  /* Onglets avec pastille glissante */
+  .st-tabs{position:relative; display:flex; gap:4px; background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:5px; margin-bottom:20px; overflow-x:auto; scrollbar-width:none;}
+  .st-tabs::-webkit-scrollbar{display:none;}
+  .st-tab-ink{position:absolute; top:5px; bottom:5px; left:0; width:0; border-radius:10px; background:var(--accent); box-shadow:0 8px 20px -10px color-mix(in srgb, var(--accent) 80%, transparent); transition:transform .4s cubic-bezier(.3,1.3,.5,1), width .4s cubic-bezier(.3,1.3,.5,1); z-index:0;}
+  .st-tab{position:relative; z-index:1; flex:1 0 auto; width:auto; display:inline-flex; align-items:center; justify-content:center; gap:8px; background:none; border:none; color:var(--muted); font:600 13.5px var(--f-body,'Inter'),sans-serif; padding:11px 18px; border-radius:10px; cursor:pointer; white-space:nowrap; transition:color .25s; margin:0; box-shadow:none;}
+  .st-tab svg{width:16px; height:16px; transition:transform .35s cubic-bezier(.3,1.6,.5,1);}
+  .st-tab:hover{color:var(--text);}
+  .st-tab:hover svg{transform:scale(1.15) rotate(-6deg);}
+  .st-tab[aria-selected="true"]{color:var(--on-accent,#0F1030);}
+
+  @media(max-width:560px){ .st-tab{flex:1 1 0; flex-direction:column; gap:4px; font-size:11.5px; padding:9px 4px; white-space:normal; text-align:center; line-height:1.2;} .st-hero{padding:20px 18px;} .st-avatar{width:62px; height:62px;} .st-avatar span{font-size:25px;} .st-facts{grid-template-columns:1fr;} }
+  .st-panel.show{animation:st-panel-in .45s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes st-panel-in{from{opacity:0; transform:translateY(12px)} to{opacity:1; transform:none}}
+  .st-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; align-items:start;}
+  @media(max-width:900px){ .st-grid{grid-template-columns:1fr;} }
+  .st-grid .settings-card{margin-bottom:0; border-radius:20px; transition:border-color .2s, transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s;}
+  .st-grid .settings-card:hover{transform:translateY(-3px); box-shadow:0 26px 50px -30px rgba(0,0,0,.8);}
+  .st-panel.show .st-grid > *{animation:fg-rise .5s cubic-bezier(.2,.8,.2,1) both;}
+  .st-panel.show .st-grid > *:nth-child(2){animation-delay:.08s;}
+  .settings-card-header h2{flex:1 1 auto;}
+  .settings-card-icon{transition:transform .35s cubic-bezier(.3,1.6,.5,1);}
+  .settings-card:hover .settings-card-icon{transform:rotate(-8deg) scale(1.08);}
+  .settings-card-icon.tone-danger{color:var(--danger); border-color:color-mix(in srgb, var(--danger) 35%, transparent); background:color-mix(in srgb, var(--danger) 9%, transparent);}
+
+  /* Force du mot de passe + confirmation */
+  .st-strength{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .st-strength-bars{display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; flex:1;}
+  .st-strength-bars span{height:5px; border-radius:999px; background:var(--line); transition:background .3s, transform .3s;}
+  .st-strength-txt{font:600 11px var(--f-mono,'JetBrains Mono'),monospace; color:var(--muted-dim); white-space:nowrap; min-width:92px; text-align:right;}
+  .st-strength[data-level="1"] .st-strength-bars span:nth-child(-n+1){background:var(--danger);}
+  .st-strength[data-level="2"] .st-strength-bars span:nth-child(-n+2){background:var(--warn);}
+  .st-strength[data-level="3"] .st-strength-bars span:nth-child(-n+3){background:var(--lilas);}
+  .st-strength[data-level="4"] .st-strength-bars span{background:var(--safe);}
+  .st-strength[data-level="1"] .st-strength-txt{color:var(--danger);} .st-strength[data-level="2"] .st-strength-txt{color:var(--warn);}
+  .st-strength[data-level="3"] .st-strength-txt{color:var(--lilas);} .st-strength[data-level="4"] .st-strength-txt{color:var(--safe);}
+  .st-match{font:600 11px var(--f-mono,'JetBrains Mono'),monospace; min-height:16px; margin-top:7px;}
+  .st-match.ok{color:var(--safe);} .st-match.no{color:var(--danger);}
+
+  /* Connexions */
+  .st-clients{display:flex; gap:6px; flex-wrap:wrap; margin:-6px 0 14px;}
+  .st-client{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--accent-2); background:color-mix(in srgb, var(--accent-2) 10%, transparent); border:1px solid color-mix(in srgb, var(--accent-2) 30%, transparent); padding:4px 10px; border-radius:999px;}
+  .st-client svg{width:13px; height:13px;}
+  .st-providers{display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;}
+  .settings-card .st-prov{margin:0; padding:9px 6px; background:var(--panel-2); border:1px solid var(--line); color:var(--muted); font-weight:600; font-size:12.5px; box-shadow:none; border-radius:9px;}
+  .settings-card .st-prov:hover{border-color:var(--accent); color:var(--text); box-shadow:none;}
+  .settings-card .st-prov.on{border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--panel-2));}
+  .st-live-dot{display:inline-flex; align-items:center; gap:6px; font:600 10.5px var(--f-mono,'JetBrains Mono'),monospace; color:var(--lagon); border:1px solid color-mix(in srgb, var(--lagon) 45%, transparent); padding:2px 9px; border-radius:999px;}
+  .st-live-dot::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--lagon); animation:fg-ping 2s infinite; box-shadow:0 0 0 0 rgba(79,224,194,.6);}
+  .st-live{border-color:color-mix(in srgb, var(--lagon) 35%, var(--line));}
+
+  /* Mes donnees */
+  .st-facts{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 16px;}
+  .st-fact{background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:14px;}
+  .st-fact b{display:block; font:800 30px var(--f-display,'Bricolage Grotesque'),sans-serif; color:var(--accent); letter-spacing:-.03em; line-height:1;}
+  .st-fact span{display:block; font-size:12px; color:var(--muted); margin-top:6px; line-height:1.45;}
+  .st-danger{border-color:color-mix(in srgb, var(--danger) 30%, var(--line));}
+  .st-danger:hover{border-color:color-mix(in srgb, var(--danger) 60%, var(--line)) !important;}
 </style>
 {% include "_theme.html" %}
 </head>
@@ -518,156 +620,260 @@
 
     <div class="settings-wrap">
       <div class="settings-title-row">
+        <div class="st-kicker">Compte</div>
         <h1>Réglages</h1>
-        <span class="account-chip">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
-          {{ user.email }}
-        </span>
       </div>
 
       {% if error %}
       <div class="settings-error">{{ error }}</div>
       {% endif %}
 
-      <div class="settings-card">
-        <div class="settings-card-header">
-          <span class="settings-card-icon tone-accent">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 12 13l9-6.5"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
-          </span>
-          <h2>Adresse email</h2>
-        </div>
-        <div class="desc">
-          {% if user.email_verified %}
-          <span class="settings-status-pill">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.2 11 14.7 15.5 9.3"/></svg>
-            Adresse vérifiée
-          </span>
-          {% else %}
-          <span class="settings-status-pill unverified">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.3 3.9 2.7 17a1.8 1.8 0 0 0 1.5 2.7h15.6a1.8 1.8 0 0 0 1.5-2.7L13.7 3.9a1.8 1.8 0 0 0-3.4 0Z"/><circle cx="12" cy="16.3" r="0.6" fill="currentColor" stroke="none"/></svg>
-            Adresse non vérifiée
-          </span>
-          <form method="POST" action="/settings/resend-verification" style="display:inline;">
-            <button type="submit" class="link-btn">Renvoyer l'email de confirmation</button>
-          </form>
-          {% endif %}
-        </div>
-
-        <form method="POST" action="/settings/change-email">
-          <label for="new_email">Nouvelle adresse email</label>
-          <input type="email" id="new_email" name="new_email" required value="{{ user.email }}">
-
-          <label for="current_password">Mot de passe actuel (pour confirmer)</label>
-          <input type="password" id="current_password" name="current_password" required placeholder="••••••••">
-
-          <button type="submit">Changer d'adresse email</button>
-        </form>
-        <div class="settings-hint">Changer d'adresse email nécessite une nouvelle vérification.</div>
-      </div>
-
-      <div class="settings-card">
-        <div class="settings-card-header">
-          <span class="settings-card-icon tone-safe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </span>
-          <h2>Mot de passe</h2>
-        </div>
-        <div class="desc">Choisissez un nouveau mot de passe pour votre compte.</div>
-
-        <form method="POST" action="/settings/change-password">
-          <label for="current_password_pw">Mot de passe actuel</label>
-          <input type="password" id="current_password_pw" name="current_password" required placeholder="••••••••">
-
-          <label for="new_password">Nouveau mot de passe</label>
-          <input type="password" id="new_password" name="new_password" required minlength="8" placeholder="8 caractères minimum">
-
-          <label for="confirm_password">Confirmer le nouveau mot de passe</label>
-          <input type="password" id="confirm_password" name="confirm_password" required minlength="8" placeholder="8 caractères minimum">
-
-          <button type="submit">Changer le mot de passe</button>
-        </form>
-      </div>
-
-      <div class="settings-card">
-        <div class="settings-card-header">
-          <span class="settings-card-icon tone-warn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2 12.5 10.5"/><circle cx="7.5" cy="15.5" r="4.5"/><path d="M15 8l3 3"/><path d="M17.5 5.5 20 8"/></svg>
-          </span>
-          <h2>Clé API</h2>
-        </div>
-        <div class="desc">
-          Utilisée par l'extension navigateur, l'application mobile, ou tout autre client externe
-          pour identifier vos analyses — à mettre dans l'en-tête HTTP <code>X-API-Key</code> de chaque requête.
-          Ne la partage avec personne.
-        </div>
-        <div class="key-box">
-          <span class="key-box-text" id="apiKeyText" data-key="{{ user.api_key }}">••••••••••••••••••••••••••••••••••••••••••••••</span>
-          <div class="key-box-actions">
-            <button type="button" class="key-box-btn" id="toggleKeyBtn" title="Afficher/masquer la clé" aria-label="Afficher ou masquer la clé API">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-            <button type="button" class="key-box-btn" id="copyKeyBtn" title="Copier la clé" aria-label="Copier la clé API">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
+      {# ---------- Carte profil + niveau de protection du compte ---------- #}
+      <section class="st-hero">
+        <div class="st-profile">
+          <div class="st-avatar" aria-hidden="true"><span>{{ (user_name or user.email or "?")[0] | upper }}</span></div>
+          <div class="st-id">
+            <div class="st-name">{{ user_name or "Mon compte" }}</div>
+            <div class="st-mail">{{ user.email }}</div>
+            <div class="st-tags">
+              {% if user.email_verified %}
+              <span class="st-tag ok"><i></i>Email vérifié</span>
+              {% else %}
+              <span class="st-tag warn"><i></i>Email à vérifier</span>
+              {% endif %}
+              {% if mailbox %}<span class="st-tag ok"><i></i>Boîte surveillée</span>{% endif %}
+              {% if user.created_at %}<span class="st-tag" data-since="{{ user.created_at[:10] }}">Membre depuis {{ user.created_at[:10] }}</span>{% endif %}
+            </div>
           </div>
         </div>
-        <form method="POST" action="/settings/regenerate-key" onsubmit="return confirm('Régénérer la clé invalidera l\'ancienne partout où elle est utilisée (extension, mobile). Continuer ?');">
-          <button type="submit" class="secondary">Régénérer la clé</button>
-        </form>
+
+        <div class="st-protect">
+          <div class="st-ring" id="stRing">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="33" fill="none" stroke="var(--line)" stroke-width="7"/>
+              <circle id="stRingArc" cx="40" cy="40" r="33" fill="none" stroke-width="7" stroke-linecap="round" stroke="var(--accent)" stroke-dasharray="207.3" stroke-dashoffset="207.3"/>
+            </svg>
+            <b id="stRingVal">0/3</b>
+          </div>
+          <div class="st-protect-list">
+            <div class="st-protect-title">Protection du compte</div>
+            <button type="button" class="st-todo {{ 'done' if user.email_verified }}" data-done="{{ 1 if user.email_verified else 0 }}" onclick="openTab('compte')">
+              <i></i>Confirmer mon adresse email
+            </button>
+            <button type="button" class="st-todo {{ 'done' if mailbox }}" data-done="{{ 1 if mailbox else 0 }}" onclick="openTab('connexions')">
+              <i></i>Surveiller ma boîte mail
+            </button>
+            <a class="st-todo" id="stTodoCheckup" data-done="0" href="/security-checkup">
+              <i></i><span>Faire mon Security Check-up</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {# ---------- Onglets ---------- #}
+      <div class="st-tabs" role="tablist" aria-label="Sections des réglages">
+        <span class="st-tab-ink" id="stInk" aria-hidden="true"></span>
+        <button type="button" role="tab" class="st-tab" id="tab-compte" aria-controls="panel-compte" data-tab="compte">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          Compte &amp; sécurité
+        </button>
+        <button type="button" role="tab" class="st-tab" id="tab-connexions" aria-controls="panel-connexions" data-tab="connexions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          Connexions
+        </button>
+        <button type="button" role="tab" class="st-tab" id="tab-donnees" aria-controls="panel-donnees" data-tab="donnees">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+          Mes données
+        </button>
       </div>
 
-      <div class="settings-card">
-        <div class="settings-card-header">
-          <span class="settings-card-icon tone-safe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M7 14h4"/></svg>
-          </span>
-          <h2>Boîte mail surveillée automatiquement</h2>
+      {# ===== Onglet 1 : Compte & securite ===== #}
+      <div class="st-panel" role="tabpanel" id="panel-compte" aria-labelledby="tab-compte">
+        <div class="st-grid">
+          <div class="settings-card">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-accent">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+              </span>
+              <h2>Adresse email</h2>
+            </div>
+            <div class="desc">
+              {% if user.email_verified %}
+              <span class="settings-status-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.2 11 14.7 15.5 9.3"/></svg>
+                Adresse vérifiée
+              </span>
+              {% else %}
+              <span class="settings-status-pill unverified">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.3 3.9 2.7 17a1.8 1.8 0 0 0 1.5 2.7h15.6a1.8 1.8 0 0 0 1.5-2.7L13.7 3.9a1.8 1.8 0 0 0-3.4 0Z"/><circle cx="12" cy="16.3" r="0.6" fill="currentColor" stroke="none"/></svg>
+                Adresse non vérifiée
+              </span>
+              <form method="POST" action="/settings/resend-verification" style="display:inline;">
+                <button type="submit" class="link-btn">Renvoyer l'email de confirmation</button>
+              </form>
+              {% endif %}
+            </div>
+
+            <form method="POST" action="/settings/change-email">
+              <label for="new_email">Nouvelle adresse email</label>
+              <input type="email" id="new_email" name="new_email" required value="{{ user.email }}">
+
+              <label for="current_password">Mot de passe actuel (pour confirmer)</label>
+              <input type="password" id="current_password" name="current_password" required placeholder="••••••••">
+
+              <button type="submit">Changer d'adresse email</button>
+            </form>
+            <div class="settings-hint">Changer d'adresse email nécessite une nouvelle vérification.</div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-safe">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <h2>Mot de passe</h2>
+            </div>
+            <div class="desc">Choisissez un nouveau mot de passe pour votre compte.</div>
+
+            <form method="POST" action="/settings/change-password">
+              <label for="current_password_pw">Mot de passe actuel</label>
+              <input type="password" id="current_password_pw" name="current_password" required placeholder="••••••••">
+
+              <label for="new_password">Nouveau mot de passe</label>
+              <input type="password" id="new_password" name="new_password" required minlength="8" placeholder="8 caractères minimum">
+              <div class="st-strength" id="stStrength" data-level="0" aria-live="polite">
+                <div class="st-strength-bars"><span></span><span></span><span></span><span></span></div>
+                <span class="st-strength-txt" id="stStrengthTxt">Tape un mot de passe</span>
+              </div>
+
+              <label for="confirm_password">Confirmer le nouveau mot de passe</label>
+              <input type="password" id="confirm_password" name="confirm_password" required minlength="8" placeholder="8 caractères minimum">
+              <div class="st-match" id="stMatch" aria-live="polite"></div>
+
+              <button type="submit">Changer le mot de passe</button>
+            </form>
+          </div>
         </div>
-        <div class="desc">
-          Connectez une boîte mail pour que FishGuard analyse automatiquement chaque nouvel email reçu,
-          sans action manuelle de votre part. Utilisez un <strong>mot de passe d'application</strong>
-          (pas votre vrai mot de passe) si votre fournisseur le propose (c'est le cas pour Gmail).
-        </div>
-
-        {% if mailbox %}
-        <span class="settings-status-pill">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.2 11 14.7 15.5 9.3"/></svg>
-          Connectée : {{ mailbox.imap_user }}
-        </span>
-        <form method="POST" action="/settings/mailbox/delete" onsubmit="return confirm('Déconnecter cette boîte mail ?');">
-          <button type="submit" class="secondary">Déconnecter cette boîte</button>
-        </form>
-        {% else %}
-        <form method="POST" action="/settings/mailbox">
-          <label for="imap_host">Serveur IMAP</label>
-          <input type="text" id="imap_host" name="imap_host" required placeholder="imap.gmail.com">
-
-          <label for="imap_user">Adresse email</label>
-          <input type="email" id="imap_user" name="imap_user" required placeholder="vous@gmail.com">
-
-          <label for="imap_password">Mot de passe d'application</label>
-          <input type="password" id="imap_password" name="imap_password" required placeholder="••••••••••••••••">
-
-          <button type="submit">Connecter cette boîte</button>
-        </form>
-        {% endif %}
       </div>
 
-      <div class="settings-card" id="mes-donnees">
-        <div class="settings-card-header">
-          <span class="settings-card-icon tone-safe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/><path d="M9 12h6"/></svg>
-          </span>
-          <h2>Mes données</h2>
+      {# ===== Onglet 2 : Connexions (cle API + boite mail) ===== #}
+      <div class="st-panel" role="tabpanel" id="panel-connexions" aria-labelledby="tab-connexions" hidden>
+        <div class="st-grid">
+          <div class="settings-card">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-warn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2 12.5 10.5"/><circle cx="7.5" cy="15.5" r="4.5"/><path d="M15 8l3 3"/><path d="M17.5 5.5 20 8"/></svg>
+              </span>
+              <h2>Clé API</h2>
+            </div>
+            <div class="desc">
+              Utilisée par l'extension navigateur, l'application mobile, ou tout autre client externe
+              pour identifier vos analyses — à mettre dans l'en-tête HTTP <code>X-API-Key</code> de chaque requête.
+              Ne la partage avec personne.
+            </div>
+            <div class="st-clients">
+              <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><line x1="12" y1="3" x2="12" y2="8.5"/></svg>Extension</span>
+              <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Appli mobile</span>
+              <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>API</span>
+            </div>
+            <div class="key-box">
+              <span class="key-box-text" id="apiKeyText" data-key="{{ user.api_key }}">••••••••••••••••••••••••••••••••••••••••••••••</span>
+              <div class="key-box-actions">
+                <button type="button" class="key-box-btn" id="toggleKeyBtn" title="Afficher/masquer la clé" aria-label="Afficher ou masquer la clé API">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button type="button" class="key-box-btn" id="copyKeyBtn" title="Copier la clé" aria-label="Copier la clé API">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+            </div>
+            <form method="POST" action="/settings/regenerate-key" onsubmit="return confirm('Régénérer la clé invalidera l\'ancienne partout où elle est utilisée (extension, mobile). Continuer ?');">
+              <button type="submit" class="secondary">Régénérer la clé</button>
+            </form>
+          </div>
+
+          <div class="settings-card {{ 'st-live' if mailbox }}">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-safe">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M7 14h4"/></svg>
+              </span>
+              <h2>Boîte mail surveillée</h2>
+              {% if mailbox %}<span class="st-live-dot" title="Surveillance active">Active</span>{% endif %}
+            </div>
+            <div class="desc">
+              Connectez une boîte mail pour que FishGuard analyse automatiquement chaque nouvel email reçu,
+              sans action manuelle de votre part. Utilisez un <strong>mot de passe d'application</strong>
+              (pas votre vrai mot de passe) si votre fournisseur le propose (c'est le cas pour Gmail).
+            </div>
+
+            {% if mailbox %}
+            <span class="settings-status-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.2 11 14.7 15.5 9.3"/></svg>
+              Connectée : {{ mailbox.imap_user }}
+            </span>
+            <form method="POST" action="/settings/mailbox/delete" onsubmit="return confirm('Déconnecter cette boîte mail ?');">
+              <button type="submit" class="secondary">Déconnecter cette boîte</button>
+            </form>
+            {% else %}
+            <form method="POST" action="/settings/mailbox">
+              <label>Fournisseur</label>
+              <div class="st-providers" id="stProviders">
+                <button type="button" class="st-prov" data-host="imap.gmail.com">Gmail</button>
+                <button type="button" class="st-prov" data-host="outlook.office365.com">Outlook</button>
+                <button type="button" class="st-prov" data-host="imap.mail.yahoo.com">Yahoo</button>
+                <button type="button" class="st-prov" data-host="">Autre</button>
+              </div>
+
+              <label for="imap_host">Serveur IMAP</label>
+              <input type="text" id="imap_host" name="imap_host" required placeholder="imap.gmail.com">
+
+              <label for="imap_user">Adresse email</label>
+              <input type="email" id="imap_user" name="imap_user" required placeholder="vous@gmail.com">
+
+              <label for="imap_password">Mot de passe d'application</label>
+              <input type="password" id="imap_password" name="imap_password" required placeholder="••••••••••••••••">
+
+              <button type="submit">Connecter cette boîte</button>
+            </form>
+            {% endif %}
+          </div>
         </div>
-        <div class="desc">
-          Le texte des contenus analysés par le serveur est effacé automatiquement après 90 jours.
-          Vous pouvez télécharger une copie de vos données ou supprimer votre compte à tout moment.
-          Détails dans la <a href="/confidentialite" style="color:inherit;">politique de confidentialité</a>.
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <form method="GET" action="/settings/mes-donnees/export"><button type="submit" class="secondary">Télécharger mes données</button></form>
-          <form method="GET" action="/settings/supprimer-compte"><button type="submit" class="secondary">Supprimer mon compte</button></form>
+      </div>
+
+      {# ===== Onglet 3 : Mes donnees ===== #}
+      <div class="st-panel" role="tabpanel" id="panel-donnees" aria-labelledby="tab-donnees" hidden>
+        <div class="st-grid">
+          <div class="settings-card" id="mes-donnees">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-safe">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/><path d="M9 12h6"/></svg>
+              </span>
+              <h2>Ce que nous gardons</h2>
+            </div>
+            <div class="st-facts">
+              <div class="st-fact"><b>90</b><span>jours maximum pour le texte des contenus analysés, puis effacement automatique</span></div>
+              <div class="st-fact"><b>0</b><span>donnée vendue ou louée, et aucune publicité</span></div>
+            </div>
+            <div class="desc" style="margin-bottom:0;">
+              Vous pouvez télécharger une copie de vos données ou supprimer votre compte à tout moment.
+              Détails dans la <a href="/confidentialite" style="color:inherit;">politique de confidentialité</a>.
+            </div>
+            <form method="GET" action="/settings/mes-donnees/export"><button type="submit">Télécharger mes données</button></form>
+          </div>
+
+          <div class="settings-card st-danger">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-danger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              </span>
+              <h2>Zone sensible</h2>
+            </div>
+            <div class="desc">
+              Supprimer votre compte efface immédiatement vos analyses, vos signalements, la boîte mail connectée et vos appartenances aux organisations.
+              Cette action est définitive : pensez à télécharger vos données avant.
+            </div>
+            <form method="GET" action="/settings/supprimer-compte"><button type="submit" class="secondary">Supprimer mon compte</button></form>
+          </div>
         </div>
       </div>
     </div>
@@ -740,6 +946,140 @@ function closeMobileSidebar(){
   document.getElementById('sidebar').classList.remove('mobile-open');
   document.getElementById('sidebarOverlay').classList.remove('open');
 }
+</script>
+
+<script>
+/* =========================================================
+   Reglages : onglets (pastille glissante, onglet garde dans
+   l'URL), anneau de protection du compte, force du mot de
+   passe et raccourcis fournisseurs IMAP.
+   ========================================================= */
+(function(){
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tabs = Array.from(document.querySelectorAll('.st-tab'));
+  const ink = document.getElementById('stInk');
+  const ALIASES = {'mes-donnees':'donnees'};
+
+  function placeInk(btn){
+    if(!btn || !ink) return;
+    ink.style.width = btn.offsetWidth + 'px';
+    ink.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+  }
+
+  window.openTab = function(name, opts){
+    opts = opts || {};
+    name = ALIASES[name] || name;
+    const btn = document.getElementById('tab-' + name);
+    if(!btn) return;
+    tabs.forEach(t => {
+      const on = t === btn;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      panel.hidden = !on;
+      panel.classList.toggle('show', on && !opts.instant);
+    });
+    placeInk(btn);
+    try { sessionStorage.setItem('fishguard-settings-tab', name); } catch(e){}
+    if(!opts.keepHash && history.replaceState) history.replaceState(null, '', '#' + name);
+    if(opts.scroll) document.querySelector('.st-tabs').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'start'});
+  };
+
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => openTab(t.dataset.tab));
+    t.addEventListener('keydown', e => {
+      if(e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      n.focus(); openTab(n.dataset.tab);
+    });
+  });
+  // Les boutons "Protection du compte" ouvrent l'onglet et y defilent.
+  document.querySelectorAll('.st-todo[onclick]').forEach(b => {
+    const target = /openTab\('(\w+)'\)/.exec(b.getAttribute('onclick'))[1];
+    b.removeAttribute('onclick');
+    b.addEventListener('click', () => openTab(target, {scroll:true}));
+  });
+
+  // Onglet de depart : #ancre de l'URL, sinon celui du dernier formulaire
+  // envoye (utile quand le serveur renvoie une erreur), sinon le premier.
+  let start = (location.hash || '').slice(1);
+  if(!start){ try { start = sessionStorage.getItem('fishguard-settings-tab') || ''; } catch(e){} }
+  if(!document.getElementById('tab-' + (ALIASES[start] || start))) start = 'compte';
+  openTab(start, {instant:true, keepHash:!location.hash});
+  window.addEventListener('resize', () => placeInk(document.querySelector('.st-tab[aria-selected="true"]')));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeInk(document.querySelector('.st-tab[aria-selected="true"]')));
+
+  // ---------- Anneau "Protection du compte" ----------
+  const ck = document.getElementById('stTodoCheckup');
+  try {
+    const last = JSON.parse(localStorage.getItem('fishguard-checkup') || 'null');
+    if(last && typeof last.score === 'number'){
+      ck.querySelector('span').innerHTML = 'Security Check-up <small>' + last.score + '%</small>';
+      if(last.score >= 85){ ck.classList.add('done'); ck.dataset.done = '1'; }
+      else ck.querySelector('span').innerHTML = 'Améliorer mon Check-up <small>' + last.score + '%</small>';
+    }
+  } catch(e){}
+  const todos = Array.from(document.querySelectorAll('.st-todo'));
+  const done = todos.filter(t => t.dataset.done === '1').length;
+  const arc = document.getElementById('stRingArc');
+  const val = document.getElementById('stRingVal');
+  const color = done === todos.length ? 'var(--safe)' : (done ? 'var(--warn)' : 'var(--danger)');
+  arc.setAttribute('stroke', color);
+  val.style.color = color;
+  val.textContent = done + '/' + todos.length;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    arc.style.strokeDashoffset = 207.3 * (1 - done / todos.length);
+  }));
+
+  // ---------- "Membre depuis" lisible ----------
+  const since = document.querySelector('[data-since]');
+  if(since){
+    const d = new Date(since.dataset.since + 'T00:00:00');
+    if(!isNaN(d)) since.textContent = 'Membre depuis ' + d.toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+  }
+
+  // ---------- Force du mot de passe ----------
+  const pw = document.getElementById('new_password');
+  const cf = document.getElementById('confirm_password');
+  const meter = document.getElementById('stStrength');
+  const meterTxt = document.getElementById('stStrengthTxt');
+  const match = document.getElementById('stMatch');
+  const LABELS = ['Tape un mot de passe', 'Trop faible', 'Moyen', 'Bon', 'Excellent'];
+  function strength(v){
+    if(!v) return 0;
+    let s = 0;
+    if(v.length >= 8) s++;
+    if(v.length >= 12) s++;
+    if(/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
+    if(/\d/.test(v)) s++;
+    if(/[^A-Za-z0-9]/.test(v)) s++;
+    if(/^(.)\1+$/.test(v) || /^(1234|0000|azerty|qwerty|password|motdepasse)/i.test(v)) s = 0;
+    return Math.max(1, Math.min(4, Math.round(s * 4 / 5)));
+  }
+  function checkMatch(){
+    if(!cf.value){ match.textContent = ''; match.className = 'st-match'; return; }
+    const ok = cf.value === pw.value;
+    match.textContent = ok ? '✓ Les deux mots de passe correspondent' : '✗ Les mots de passe ne correspondent pas';
+    match.className = 'st-match ' + (ok ? 'ok' : 'no');
+  }
+  if(pw && meter){
+    pw.addEventListener('input', () => {
+      const l = strength(pw.value);
+      meter.dataset.level = l;
+      meterTxt.textContent = LABELS[l];
+      checkMatch();
+    });
+    cf.addEventListener('input', checkMatch);
+  }
+
+  // ---------- Raccourcis fournisseurs IMAP ----------
+  const host = document.getElementById('imap_host');
+  document.querySelectorAll('.st-prov').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.st-prov').forEach(x => x.classList.toggle('on', x === b));
+    host.value = b.dataset.host;
+    host.focus();
+  }));
+})();
 </script>
 
 <script>
