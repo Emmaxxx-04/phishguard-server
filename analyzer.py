@@ -121,6 +121,10 @@ def rule_based_score(text: str):
     security_advice = bool(SECURITY_ADVICE_PATTERN.search(t))
 
     for w in URGENCY_WORDS:
+        # "Ce code expire dans 5 minutes. Ne le partagez jamais" : message
+        # de securite legitime, l'expiration n'y est pas une pression.
+        if security_advice and w in ("expire", "expiration"):
+            continue
         if w in t:
             # "action requise" precede d'une negation (aucune/pas/sans) = pas suspect
             if w == "action requise" and re.search(r"(aucune|pas d[e']|sans)\s+action\s+requise", t):
@@ -191,6 +195,14 @@ def rule_based_score(text: str):
     return min(score, 1.0), reasons
 
 
+def is_known_scam_scenario(text: str) -> bool:
+    t = normalize_text(text)
+    if re.search(r"par erreur|by mistake|wrongly|in error|erreur de (transfert|depot)", t) and \
+            re.search(r"envoy|transf|depos|sent|credit|recu|money|argent|fcfa|\d", t):
+        return True
+    return bool(CALLBACK_PATTERN.search(t) and any(w in t for w in OFFICIAL_IMPERSONATION_WORDS))
+
+
 class PhishingAnalyzer:
     def __init__(self):
         self.model = None
@@ -218,7 +230,16 @@ class PhishingAnalyzer:
         nonzero_idx = X.nonzero()[1]
         if len(nonzero_idx) == 0:
             return []
-        contributions = [(feature_names[i], X[0, i] * coefs[i]) for i in nonzero_idx]
+        contributions = []
+        for i in nonzero_idx:
+            name = feature_names[i]
+            # Vectoriseur combine (mots "w__..." + caracteres "c__...") : seuls
+            # les mots sont lisibles par un humain, on n'explique qu'avec eux.
+            if "__" in name:
+                kind, name = name.split("__", 1)
+                if kind != "w":
+                    continue
+            contributions.append((name, X[0, i] * coefs[i]))
         contributions.sort(key=lambda x: x[1], reverse=True)
         top_terms = []
         for term, weight in contributions:
@@ -263,6 +284,12 @@ class PhishingAnalyzer:
 
             if ml_score is not None:
                 final_score = 0.5 * rule_score + 0.5 * ml_score
+                # Un scenario d'arnaque connu et tres specifique (transfert
+                # "envoye par erreur", fausse administration qui demande de
+                # rappeler) ne doit pas etre annule par le modele statistique :
+                # le message reste au moins SUSPECT.
+                if is_known_scam_scenario(text):
+                    final_score = max(final_score, 0.35)
                 if ml_score >= 0.45:
                     top_words = self._top_contributing_words(text)
                     if top_words:

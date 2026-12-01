@@ -76,7 +76,7 @@ pip install -r requirements.txt
 # 3. Configurer les variables d'environnement (voir section Configuration)
 cp .env.example .env
 
-# 4. Entraîner le modèle (génère model.pkl à partir de data/dataset.csv)
+# 4. (Optionnel) Réentraîner le modèle de messages (model.pkl est fourni)
 python train_model.py
 
 # 5. Lancer le serveur
@@ -138,7 +138,10 @@ phishguard-server/
 ├── threat_intel.py          # intégrations VirusTotal / URLScan.io
 ├── train_model.py           # entraînement du modèle ML
 ├── data/
-│   └── dataset.csv          # jeu de données d'entraînement
+│   ├── dataset.csv          # exemples FishGuard (non-régression)
+│   ├── togo_messages.csv    # scénarios d'arnaques et messages légitimes togolais
+│   ├── messages_benchmark.csv  # jeu de messages complet (train/test)
+│   └── url_dataset.csv.gz   # ~105 000 domaines (train/valid/test/externe)
 ├── templates/
 │   ├── dashboard.html        # tableau de bord principal
 │   ├── check_url.html         # vérificateur de site
@@ -194,7 +197,7 @@ DATABASE_URL=postgresql://postgres@localhost:5432/fishguard_test pytest -q
 
 ## Qualité de détection
 
-Les performances sont mesurées sur des données publiques jamais vues à l'entraînement : voir [benchmarks/RESULTS.md](benchmarks/RESULTS.md). En résumé, 68 % des domaines de phishing et 89 % des messages d'arnaque du banc d'essai sont détectés, avec 0,3 % et 5 % de fausses alertes.
+Les performances sont mesurées sur des données publiques jamais vues à l'entraînement : voir [benchmarks/RESULTS.md](benchmarks/RESULTS.md). En résumé (décembre 2026) : sur 1 085 messages de test, 94 % des arnaques sont détectées avec 0,4 % de fausses alertes (F1 0,96) ; sur près de 20 000 domaines de test, 70 % des domaines de phishing sont reconnus à leur seul nom, avec 0,8 % de fausses alertes.
 
 ```bash
 python benchmarks/evaluate.py          # mesurer

@@ -9,7 +9,9 @@ from urllib.parse import urlparse
 
 from url_model import load_url_model
 
-# Seuils du modele de domaine (calibres sur benchmarks/url_benchmark.csv)
+# Seuils par defaut du modele de domaine. Le modele entraine porte ses propres
+# seuils (strong_threshold / weak_threshold), choisis sur un jeu de validation
+# pour viser 0,3 % et 2 % de fausses alertes (benchmarks/train_url_model.py).
 URL_MODEL_STRONG = 0.90
 URL_MODEL_WEAK = 0.75
 
@@ -244,7 +246,7 @@ def analyze_urls(text: str):
                 score += 0.30
                 reasons.append(f"Typosquatting probable de '{brand}' (distance d'edition {dist}): {domain}")
 
-        # Modele appris sur ~12 000 domaines reels (voir url_model.py et
+        # Modele appris sur ~82 000 domaines reels (voir url_model.py et
         # benchmarks/) : capte les motifs de domaines de phishing que les
         # regles ci-dessus ne connaissent pas. Volontairement prudent : seul
         # un score tres eleve suffit a lui seul a rendre un lien SUSPECT.
@@ -252,10 +254,12 @@ def analyze_urls(text: str):
             model = load_url_model()
             if model is not None:
                 p = model.score(domain)
-                if p >= URL_MODEL_STRONG:
+                strong = getattr(model, "strong_threshold", URL_MODEL_STRONG)
+                weak = getattr(model, "weak_threshold", URL_MODEL_WEAK)
+                if p >= strong:
                     score += 0.35
                     reasons.append(f"Le modele FishGuard reconnait un domaine typique du phishing ({p:.0%}): {domain}")
-                elif p >= URL_MODEL_WEAK:
+                elif p >= weak:
                     score += 0.15
                     reasons.append(f"Domaine ressemblant a des domaines de phishing connus ({p:.0%}): {domain}")
 

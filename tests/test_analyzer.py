@@ -57,3 +57,35 @@ def test_fausse_administration_qui_demande_de_rappeler():
 
 def test_simple_numero_de_rappel_entre_amis_non_signale():
     assert analyzer.analyze("Salut c'est Koffi, rappelle-moi au 90 12 34 56 quand tu peux", channel="sms")["label"] == "LEGITIME"
+
+
+def test_recu_de_transfert_mobile_money_non_signale():
+    r = analyzer.analyze(
+        "Vous avez recu 7 500 FCFA de 97 44 12 09. Nouveau solde Flooz: 12 340 FCFA. Ref: FL2611245501.",
+        channel="sms",
+    )
+    assert r["label"] == "LEGITIME"
+
+
+def test_code_otp_qui_expire_non_signale():
+    r = analyzer.analyze("Votre code de validation est 905 318. Il expire dans 5 minutes. Ne le partagez jamais.", channel="sms")
+    assert r["label"] == "LEGITIME"
+
+
+def test_scenario_connu_jamais_annule_par_le_modele():
+    r = analyzer.analyze("Please I have sent money to this number by mistake. Please refund it back", channel="sms")
+    assert r["label"] in ("SUSPECT", "PHISHING")
+
+
+def test_arnaque_sms_anglaise_detectee():
+    r = analyzer.analyze(
+        "WINNER!! You have been selected to receive a 900 prize reward! To claim call 09061701461. Valid 12 hours only.",
+        channel="sms",
+    )
+    assert r["label"] in ("SUSPECT", "PHISHING")
+
+
+def test_explication_ml_lisible():
+    r = analyzer.analyze("Envoyez votre code secret Flooz maintenant pour recevoir votre gain de 500000 FCFA", channel="sms")
+    ml = [x for x in r["reasons"] if x.startswith("Modele ML")]
+    assert ml and "w__" not in ml[0] and "c__" not in ml[0]
