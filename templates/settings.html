@@ -389,6 +389,21 @@
   .settings-card .key-box-btn:hover{color:var(--text); border-color:var(--accent); background:rgba(79,224,194,0.08); transform:none; box-shadow:none;}
   .key-box-btn svg{width:15px; height:15px;}
   .settings-card .key-box-btn.copied{color:var(--safe); border-color:var(--safe);}
+  .key-new{border:1px solid rgba(79,224,194,0.45); background:rgba(79,224,194,0.07); border-radius:12px; padding:14px; margin-bottom:16px;}
+  .key-new-title{font-weight:700; font-size:13.5px; color:var(--safe); margin-bottom:4px;}
+  .key-new p{color:var(--muted); font-size:12.5px; margin:0 0 10px; line-height:1.5;}
+  .key-note{color:var(--muted); font-size:12.5px; line-height:1.55; background:var(--panel-2); border:1px dashed var(--line); border-radius:9px; padding:10px 12px; margin-bottom:6px;}
+  .key-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;}
+  .key-row{display:flex; align-items:center; gap:12px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px;}
+  .key-row-main{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px;}
+  .key-row-name{font-weight:600; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .key-row-meta{color:var(--muted); font-size:11.5px; line-height:1.5;}
+  .key-row form{margin:0; flex:0 0 auto;}
+  .settings-card button.key-revoke{width:auto; margin:0; padding:7px 12px; font-size:12px; font-weight:600; background:transparent; color:var(--danger); border:1px solid color-mix(in srgb, var(--danger) 55%, transparent); box-shadow:none;}
+  .settings-card button.key-revoke:hover{background:rgba(255,90,60,0.08); transform:none; box-shadow:none;}
+  .key-create-row{display:flex; gap:8px;}
+  .key-create-row input{flex:1 1 auto; min-width:0;}
+  .settings-card .key-create-row button{width:auto; margin:0; padding:0 18px; flex:0 0 auto;}
   .settings-card label{display:block; font-size:11px; color:var(--muted); margin:16px 0 6px; text-transform:uppercase; letter-spacing:0.04em; font-family:'JetBrains Mono',monospace;}
   .settings-card input{
     width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:9px;
@@ -777,31 +792,61 @@
               <span class="settings-card-icon tone-warn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2 12.5 10.5"/><circle cx="7.5" cy="15.5" r="4.5"/><path d="M15 8l3 3"/><path d="M17.5 5.5 20 8"/></svg>
               </span>
-              <h2>Clé API</h2>
+              <h2>Clés API</h2>
             </div>
             <div class="desc">
-              Utilisée par l'extension navigateur, l'application mobile, ou tout autre client externe
+              Utilisées par l'extension navigateur, l'application mobile, ou tout autre client externe
               pour identifier vos analyses — à mettre dans l'en-tête HTTP <code>X-API-Key</code> de chaque requête.
-              Ne la partage avec personne.
+              Une clé par appareil : vous pouvez en révoquer une sans toucher aux autres. Ne les partagez avec personne.
             </div>
             <div class="st-clients">
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><line x1="12" y1="3" x2="12" y2="8.5"/></svg>Extension</span>
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Appli mobile</span>
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>API</span>
             </div>
-            <div class="key-box">
-              <span class="key-box-text" id="apiKeyText" data-key="{{ user.api_key }}">••••••••••••••••••••••••••••••••••••••••••••••</span>
-              <div class="key-box-actions">
-                <button type="button" class="key-box-btn" id="toggleKeyBtn" title="Afficher/masquer la clé" aria-label="Afficher ou masquer la clé API">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-                <button type="button" class="key-box-btn" id="copyKeyBtn" title="Copier la clé" aria-label="Copier la clé API">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                </button>
+            {% if new_key %}
+            <div class="key-new" role="status">
+              <div class="key-new-title">Clé « {{ new_key_name }} » créée</div>
+              <p>Copiez-la maintenant : pour votre sécurité, FishGuard n'en garde qu'une empreinte et ne pourra plus vous l'afficher.</p>
+              <div class="key-box">
+                <span class="key-box-text" id="newApiKey">{{ new_key }}</span>
+                <div class="key-box-actions">
+                  <button type="button" class="key-box-btn" id="copyKeyBtn" data-copy="newApiKey" title="Copier la clé" aria-label="Copier la clé API">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
-            <form method="POST" action="/settings/regenerate-key" onsubmit="return confirm('Régénérer la clé invalidera l\'ancienne partout où elle est utilisée (extension, mobile). Continuer ?');">
-              <button type="submit" class="secondary">Régénérer la clé</button>
+            {% elif notice == "revoked" %}
+            <div class="key-note">Clé révoquée : elle ne fonctionne plus nulle part.</div>
+            {% endif %}
+
+            {% macro fr_date(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+            {% set active_keys = api_keys | selectattr("revoked_at", "none") | list %}
+            {% if active_keys %}
+            <ul class="key-list" aria-label="Clés API actives">
+              {% for k in active_keys %}
+              <li class="key-row">
+                <div class="key-row-main">
+                  <span class="key-row-name">{{ k.name }}</span>
+                  <span class="key-row-meta"><code>{{ k.key_prefix }}…</code> · créée le {{ fr_date(k.created_at) }} · {% if k.last_used_at %}utilisée le {{ fr_date(k.last_used_at) }}{% else %}jamais utilisée{% endif %}</span>
+                </div>
+                <form method="POST" action="/settings/api-keys/{{ k.id }}/revoke" onsubmit="return confirm('Révoquer cette clé ? L\'appareil qui l\'utilise ne pourra plus analyser tant que vous ne l\'aurez pas reconnecté.');">
+                  <button type="submit" class="key-revoke">Révoquer</button>
+                </form>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <div class="key-note">Aucune clé active. L'extension en crée une automatiquement quand vous cliquez sur « Récupérer ma clé automatiquement » dans ses réglages ; sinon, créez-en une ici.</div>
+            {% endif %}
+
+            <form method="POST" action="/settings/api-keys" class="key-create">
+              <label for="newKeyName">Nouvelle clé</label>
+              <div class="key-create-row">
+                <input type="text" id="newKeyName" name="name" maxlength="60" placeholder="Ex. : Téléphone Android" required>
+                <button type="submit">Créer</button>
+              </div>
             </form>
           </div>
 
@@ -897,37 +942,19 @@
 
 <script>
 /* =========================================================
-   Cle API : masquee par defaut, bouton oeil pour afficher/
-   masquer, bouton pour copier dans le presse-papiers.
+   Nouvelle cle API : affichee une seule fois, bouton Copier.
    ========================================================= */
 (function(){
-  const keyEl = document.getElementById('apiKeyText');
-  const toggleBtn = document.getElementById('toggleKeyBtn');
   const copyBtn = document.getElementById('copyKeyBtn');
-  if(!keyEl || !toggleBtn || !copyBtn) return;
-
-  const realKey = keyEl.getAttribute('data-key');
-  const masked = '•'.repeat(Math.max(realKey.length, 24));
-  let visible = false;
-
-  const eyeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>';
-  const eyeOffIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
-  toggleBtn.addEventListener('click', () => {
-    visible = !visible;
-    keyEl.textContent = visible ? realKey : masked;
-    toggleBtn.innerHTML = visible ? eyeOffIcon : eyeIcon;
-  });
-
+  const keyEl = document.getElementById('newApiKey');
+  if(!copyBtn || !keyEl) return;
+  const copyIcon = copyBtn.innerHTML;
   copyBtn.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(realKey);
+      await navigator.clipboard.writeText(keyEl.textContent.trim());
       copyBtn.classList.add('copied');
       copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-      setTimeout(() => {
-        copyBtn.classList.remove('copied');
-        copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-      }, 1800);
+      setTimeout(() => { copyBtn.classList.remove('copied'); copyBtn.innerHTML = copyIcon; }, 1800);
     } catch(e) {
       console.warn('Copie impossible :', e);
     }

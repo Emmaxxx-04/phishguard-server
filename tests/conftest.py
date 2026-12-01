@@ -36,7 +36,9 @@ def user(client, app_module, monkeypatch):
     res = client.post("/register", data={"email": email, "password": password, "display_name": "Test", "accept_terms": "1"})
     assert res.status_code == 302, res.data
     conn = app_module.get_db()
-    row = conn.execute("SELECT api_key FROM users WHERE email = ?", (email,)).fetchone()
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    api_key, _ = app_module.create_user_key(conn, row["id"], "Cle de test")
+    conn.commit()
     conn.close()
     client.get("/logout")
-    return email, password, row["api_key"]
+    return email, password, api_key

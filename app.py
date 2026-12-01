@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 import psycopg2
 import psycopg2.extras
-from flask import Flask, request, jsonify, render_template, send_from_directory, session, redirect, url_for, g
+from flask import Flask, request, jsonify, render_template, send_from_directory, session, redirect, url_for, g, make_response
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -31,6 +31,8 @@ from security import (
     clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
 )
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
+from user_keys import (init_user_key_tables, create_user_key, resolve_user_key, revoke_user_key,
+                       revoke_raw_key, list_user_keys, MAX_ACTIVE_KEYS)
 from signalements import init_report_tables, register_reports, rechercher as rechercher_liste_noire, raison_communaute
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
 from plans import PLANS, PLAN_ORDER, format_price
@@ -51,11 +53,12 @@ app = Flask(__name__)
 # Web..., app mobile) s'authentifient par cle API (en-tete X-API-Key), jamais
 # par cookie. On autorise donc toutes les origines MAIS sans credentials : un
 # site tiers ne peut pas lire une reponse obtenue avec le cookie de session
-# d'un utilisateur connecte. /api/my-key est exclu (appele uniquement par le
-# service worker de l'extension, qui n'est pas soumis au CORS).
+# d'un utilisateur connecte. /api/my-key et /api/extension/connect sont
+# exclus (appeles uniquement par le service worker de l'extension, qui n'est
+# pas soumis au CORS).
 CORS(
     app,
-    resources={r"/api/(?!my-key).*": {"origins": "*"}},
+    resources={r"/api/(?!my-key|extension/connect).*": {"origins": "*"}},
     supports_credentials=False,
     allow_headers=["Content-Type", "X-API-Key"],
 )
@@ -107,11 +110,27 @@ CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
 # Signalements communautaires : largement assez pour un usage honnete, trop
 # peu pour remplir la liste noire avec un script.
 REPORT_LIMITER = RateLimiter(limit=30, window=60 * 60)
+# Creation de cles API (reglages, connexion de l'extension, rotation)
+KEY_CREATE_LIMITER = RateLimiter(limit=10, window=60 * 60)
 ALL_LIMITERS = [
     LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
     THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
-    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER,
+    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER, KEY_CREATE_LIMITER,
 ]
+# Origines des extensions de navigateur autorisees a demander une cle avec le
+# cookie de session (POST /api/extension/connect). Une page web ne peut pas
+# forger l'en-tete Origin. EXTENSION_IDS (liste separee par des virgules)
+# restreint a nos propres identifiants d'extension une fois publies.
+EXTENSION_ORIGIN_SCHEMES = ("chrome-extension://", "moz-extension://", "safari-web-extension://")
+
+
+def is_extension_origin(origin):
+    if not origin or not origin.startswith(EXTENSION_ORIGIN_SCHEMES):
+        return False
+    allowed_ids = [i.strip() for i in os.getenv("EXTENSION_IDS", "").split(",") if i.strip()]
+    if not allowed_ids:
+        return True
+    return origin.split("://", 1)[1].rstrip("/") in allowed_ids
 MIN_PASSWORD_LENGTH = 8
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 # Empreinte factice : verifiee quand l'email n'existe pas, pour que la reponse
@@ -125,6 +144,8 @@ def _csrf_origin_check():
     du site lui-meme. Les clients a cle API (extension, mobile) ne sont pas
     concernes : un site tiers ne connait pas la cle."""
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.headers.get("X-API-Key"):
+        if request.path == "/api/extension/connect" and is_extension_origin(request.headers.get("Origin")):
+            return None
         if not is_same_origin(request):
             if request.path.startswith("/api/"):
                 return jsonify({"error": "origine de la requete refusee"}), 403
@@ -558,7 +579,7 @@ def init_db():
                 email TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 display_name TEXT,
-                api_key TEXT UNIQUE,
+                api_key TEXT UNIQUE, -- obsolete : vide depuis user_api_keys (voir user_keys.py)
                 created_at TEXT
             )
         """)
@@ -587,16 +608,14 @@ def init_db():
             )
         """)
 
-        # Migration douce : ajoute la colonne api_key si la base existait deja
-        # sans elle (comptes crees avant ce systeme de cle API).
+        # Colonne historique users.api_key (cles en clair). Elle reste pour
+        # les bases anciennes mais n'est plus jamais remplie : les cles sont
+        # hachees dans user_api_keys (migration dans init_user_key_tables).
         user_cols = [r["column_name"] for r in conn.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'users'"
         ).fetchall()]
         if "api_key" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN api_key TEXT")
-            for row in conn.execute("SELECT id FROM users").fetchall():
-                conn.execute("UPDATE users SET api_key = ? WHERE id = ?",
-                             (secrets.token_hex(24), row["id"]))
 
         # Migration douce : ajoute la colonne email_verified si la base
         # existait deja sans elle (comptes crees avant ce systeme).
@@ -618,6 +637,9 @@ def init_db():
         ).fetchall()]
         if "user_id" not in cols:
             conn.execute("ALTER TABLE analyses ADD COLUMN user_id INTEGER")
+
+        # Cles API personnelles hachees (+ migration des cles en clair)
+        init_user_key_tables(conn)
 
         # Espace entreprise (organisations, membres, cles API, quotas)
         init_org_tables(conn)
@@ -652,9 +674,11 @@ def get_user_id_from_api_key():
         return None  # les cles d'organisation sont gerees par api_key_or_login_required
     with DB_LOCK:
         conn = get_db()
-        row = conn.execute("SELECT id FROM users WHERE api_key = ?", (api_key,)).fetchone()
-        conn.close()
-    return row["id"] if row else None
+        try:
+            row = resolve_user_key(conn, api_key)
+        finally:
+            conn.close()
+    return row["user_id"] if row else None
 
 
 def resolve_current_user_id():
@@ -943,10 +967,12 @@ def register_page():
 
             is_first_user = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0
 
-            new_api_key = secrets.token_hex(24)
+            # Pas de cle API a l'inscription : l'extension en demande une
+            # (POST /api/extension/connect), ou l'utilisateur en cree une
+            # dans Reglages > Connexions.
             cur = conn.execute(
-                "INSERT INTO users (email, password_hash, display_name, api_key, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
-                (email_addr, generate_password_hash(password), display_name, new_api_key,
+                "INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?) RETURNING id",
+                (email_addr, generate_password_hash(password), display_name,
                  datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             )
             user_id = cur.lastrowid
@@ -1096,48 +1122,140 @@ def admin_users():
     return render_template("admin_users.html", users=users)
 
 
+def _issue_extension_key(user_id, name, replaces=None):
+    """Cree une cle pour l'extension (ou l'appli) et la renvoie une seule
+    fois. `replaces` : l'ancienne cle de ce meme appareil, revoquee au
+    passage (rotation sans laisser trainer de cle orpheline)."""
+    if not KEY_CREATE_LIMITER.hit(f"u:{user_id}"):
+        return jsonify({"error": "trop de cles creees, reessayez dans une heure"}), 429
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            user = conn.execute("SELECT display_name FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not user:
+                return jsonify({"error": "utilisateur introuvable"}), 404
+            if replaces:
+                revoke_raw_key(conn, user_id, replaces)
+            raw, _ = create_user_key(conn, user_id, name)
+            if raw is None:
+                return jsonify({"error": f"vous avez deja {MAX_ACTIVE_KEYS} cles actives : revoquez-en une dans Reglages > Connexions"}), 409
+            conn.commit()
+        finally:
+            conn.close()
+    resp = jsonify({"api_key": raw, "user_name": user["display_name"]})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/extension/connect", methods=["POST"])
+@login_required
+def api_extension_connect():
+    """Connexion de l'extension : l'utilisateur deja connecte sur le site
+    (cookie de session) obtient une NOUVELLE cle dediee a ce navigateur. Le
+    serveur ne stocke que son empreinte, il ne peut donc pas renvoyer une
+    cle existante. Seule une extension (Origin chrome-extension://...) ou le
+    site lui-meme peut appeler cette route avec le cookie (voir
+    _csrf_origin_check)."""
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "Extension navigateur")[:60]
+    replaces = data.get("replaces")
+    replaces = replaces if isinstance(replaces, str) else None
+    return _issue_extension_key(session["user_id"], name, replaces)
+
+
 @app.route("/api/my-key")
 @login_required
 def api_my_key():
-    """Permet a l'extension (ou l'app mobile) de recuperer automatiquement
-    la cle API de l'utilisateur DEJA CONNECTE dans son navigateur sur
-    fishguard.me, via le cookie de session - evite le copier-coller manuel
-    depuis la page Reglages lors de la premiere configuration. Protege par
-    @login_required : ne fonctionne que si un vrai cookie de session valide
-    est envoye (jamais accessible a un tiers non authentifie)."""
+    """Compatibilite avec l'extension v1.1.0 et anterieures, qui lisaient la
+    cle en GET. Les cles n'etant plus stockees en clair, on en cree une
+    nouvelle a chaque appel. Une navigation ou une image d'un site tiers ne
+    doit pas pouvoir declencher cette creation : on exige un fetch()
+    (Sec-Fetch-Mode: cors) quand le navigateur annonce le mode."""
+    mode = request.headers.get("Sec-Fetch-Mode")
+    if mode and mode != "cors":
+        return jsonify({"error": "requete refusee"}), 403
+    return _issue_extension_key(session["user_id"], "Extension navigateur (ancienne version)")
+
+
+@app.route("/api/keys/rotate", methods=["POST"])
+def api_rotate_key():
+    """Rotation par un client a cle API (appli mobile, script) : renvoie une
+    nouvelle cle du meme nom et revoque immediatement celle de la requete."""
+    raw_old = request.headers.get("X-API-Key", "")
+    if not raw_old or raw_old.startswith(ORG_KEY_PREFIX):
+        return jsonify({"error": "cle API personnelle requise (en-tete X-API-Key)"}), 401
     with DB_LOCK:
         conn = get_db()
-        user = conn.execute("SELECT api_key, display_name FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        try:
+            row = resolve_user_key(conn, raw_old)
+            if not row:
+                return jsonify({"error": "cle API invalide ou revoquee"}), 401
+            if not KEY_CREATE_LIMITER.hit(f"u:{row['user_id']}"):
+                return jsonify({"error": "trop de cles creees, reessayez dans une heure"}), 429
+            name = conn.execute("SELECT name FROM user_api_keys WHERE id = ?", (row["id"],)).fetchone()["name"]
+            revoke_user_key(conn, row["user_id"], row["id"])
+            raw_new, _ = create_user_key(conn, row["user_id"], name)
+            conn.commit()
+        finally:
+            conn.close()
+    resp = jsonify({"api_key": raw_new})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _render_settings(error=None, status=200, mailbox_override=False, **extra):
+    """Page Reglages avec ses donnees (profil, boite mail, cles API)."""
+    with DB_LOCK:
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        mailbox = None if mailbox_override else conn.execute(
+            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
+        ).fetchone()
+        api_keys = list_user_keys(conn, session["user_id"])
         conn.close()
-    if not user:
-        return jsonify({"error": "utilisateur introuvable"}), 404
-    return jsonify({"api_key": user["api_key"], "user_name": user["display_name"]})
+    resp = make_response(render_template(
+        "settings.html", user=user, mailbox=mailbox, error=error, saved=False,
+        api_keys=api_keys, max_api_keys=MAX_ACTIVE_KEYS,
+        user_name=session.get("user_name"), **extra), status)
+    if extra.get("new_key"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/settings")
 @login_required
 def settings_page():
-    with DB_LOCK:
-        conn = get_db()
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        mailbox = conn.execute(
-            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
-        ).fetchone()
-        conn.close()
-    return render_template("settings.html", user=user, mailbox=mailbox, error=None, saved=False,
-                            user_name=session.get("user_name"))
+    return _render_settings(notice=request.args.get("notice"))
 
 
-@app.route("/settings/regenerate-key", methods=["POST"])
+@app.route("/settings/api-keys", methods=["POST"])
 @login_required
-def regenerate_api_key():
-    new_key = secrets.token_hex(24)
+def create_api_key():
+    """Cree une cle API depuis les reglages ; elle n'est affichee qu'ici."""
+    name = request.form.get("name", "").strip()[:60] or "Clé sans nom"
+    if not KEY_CREATE_LIMITER.hit(f"u:{session['user_id']}"):
+        return _render_settings("Trop de clés créées. Réessayez dans une heure.", 429)
     with DB_LOCK:
         conn = get_db()
-        conn.execute("UPDATE users SET api_key = ? WHERE id = ?", (new_key, session["user_id"]))
+        raw, _ = create_user_key(conn, session["user_id"], name)
         conn.commit()
         conn.close()
-    return redirect(url_for("settings_page"))
+    if raw is None:
+        return _render_settings(f"Vous avez déjà {MAX_ACTIVE_KEYS} clés actives : révoquez-en une avant d'en créer une autre.", 409)
+    return _render_settings(new_key=raw, new_key_name=name)
+
+
+@app.route("/settings/api-keys/<int:key_id>/revoke", methods=["POST"])
+@login_required
+def revoke_api_key(key_id):
+    with DB_LOCK:
+        conn = get_db()
+        done = revoke_user_key(conn, session["user_id"], key_id)
+        conn.commit()
+        conn.close()
+    if not done:
+        return _render_settings("Clé introuvable ou déjà révoquée.", 404)
+    return redirect(url_for("settings_page", notice="revoked") + "#connexions")
 
 
 @app.route("/settings/change-email", methods=["POST"])
@@ -1221,15 +1339,7 @@ def resend_verification():
 
 
 def _settings_with_error(message, status=400):
-    with DB_LOCK:
-        conn = get_db()
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        mailbox = conn.execute(
-            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
-        ).fetchone()
-        conn.close()
-    return render_template("settings.html", user=user, mailbox=mailbox, error=message, saved=False,
-                            user_name=session.get("user_name")), status
+    return _render_settings(message, status)
 
 
 @app.route("/settings/mailbox", methods=["POST"])
@@ -1241,13 +1351,7 @@ def connect_mailbox():
     poll_seconds = int(request.form.get("poll_seconds", 20) or 20)
 
     if not (imap_host and imap_user and imap_password):
-        with DB_LOCK:
-            conn = get_db()
-            user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-            conn.close()
-        return render_template("settings.html", user=user, mailbox=None,
-                                error="Hote, email et mot de passe requis.", saved=False,
-                                user_name=session.get("user_name")), 400
+        return _render_settings("Hote, email et mot de passe requis.", 400, mailbox_override=True)
 
     with DB_LOCK:
         conn = get_db()

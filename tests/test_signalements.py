@@ -60,9 +60,11 @@ def nouveau_compte(client, app_module):
     assert res.status_code == 302, res.data
     client.get("/logout")
     conn = app_module.get_db()
-    row = conn.execute("SELECT id, api_key FROM users WHERE email = ?", (email,)).fetchone()
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    key, _ = app_module.create_user_key(conn, row["id"], "Cle de test")
+    conn.commit()
     conn.close()
-    return {"email": email, "id": row["id"], "key": row["api_key"]}
+    return {"email": email, "id": row["id"], "key": key}
 
 
 @pytest.fixture
