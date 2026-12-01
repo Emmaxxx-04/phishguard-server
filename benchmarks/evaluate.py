@@ -1,7 +1,7 @@
 """
 Mesure la qualite de detection de FishGuard sur des jeux de test publics.
 
-  python benchmarks/evaluate.py urls      # domaines phishing vs legitimes
+  python benchmarks/evaluate.py urls      # domaines phishing vs legitimes (v2 et v3)
   python benchmarks/evaluate.py messages  # SMS / messages arnaque vs legitimes
 
 "Detecte" = classe SUSPECT ou PHISHING. On rapporte :
@@ -31,13 +31,30 @@ def report(name, y_true, y_pred):
     return {"recall": recall, "precision": precision, "fpr": fpr, "f1": f1, "n": len(y_true)}
 
 
-def eval_urls(split="test"):
+def _eval_domains(name, rows):
     from analyzer import PhishingAnalyzer
     a = PhishingAnalyzer()
-    rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "benchmarks", "url_benchmark.csv"))) if r["split"] == split]
     y = [int(r["label"]) for r in rows]
     pred = [a.analyze(f"https://{r['domain']}/", channel="url-check", url_only=True)["label"] != "LEGITIME" for r in rows]
-    return report("URL (domaines)", y, pred)
+    return report(name, y, pred)
+
+
+def eval_urls(split="test"):
+    """Jeu v2 (novembre 2026, 2 920 domaines) : garde pour comparer avant/apres."""
+    rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "benchmarks", "url_benchmark.csv"))) if r["split"] == split]
+    return _eval_domains("URL v2 (domaines)", rows)
+
+
+def eval_urls_v3():
+    """Jeu v3 (data/url_dataset.csv.gz) : test (~20 000 domaines) et test
+    externe (5 000 domaines de phishing d'une AUTRE source, Blocklist Project)."""
+    import gzip
+    with gzip.open(os.path.join(ROOT, "data", "url_dataset.csv.gz"), "rt", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    out = {"test": _eval_domains("URL v3 test", [r for r in rows if r["split"] == "test"])}
+    out["external"] = _eval_domains("URL v3 source externe (phishing seul)",
+                                    [r for r in rows if r["split"] == "external"])
+    return out
 
 
 def eval_url_tail(phish_ratio_note=True):
@@ -65,7 +82,16 @@ def eval_messages(split="test"):
     rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "data", "messages_benchmark.csv"), encoding="utf-8")) if r["split"] == split]
     y = [int(r["label"]) for r in rows]
     pred = [a.analyze(r["text"], channel="sms")["label"] != "LEGITIME" for r in rows]
-    out = report("Messages", y, pred)
+    out = report("Messages (tout le test)", y, pred)
+    groups = {
+        "v2 : FishGuard + Stop Arnaque 237 (Cameroun, reels)": ("fishguard", "stop-arnaque-237"),
+        "scenarios togolais (rediges, indicatif)": ("fishguard-togo",),
+        "SMS anglais UCI (reels)": ("uci-sms-spam",),
+    }
+    for name, sources in groups.items():
+        idx = [i for i, r in enumerate(rows) if r["source"] in sources]
+        if idx:
+            out[name] = report(f"  {name}", [y[i] for i in idx], [pred[i] for i in idx])
     for lang in sorted({r["language"] for r in rows}):
         idx = [i for i, r in enumerate(rows) if r["language"] == lang]
         if len(idx) >= 10:
@@ -77,6 +103,7 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("urls", "all"):
         eval_urls()
+        eval_urls_v3()
         eval_url_tail()
     if what in ("messages", "all"):
         eval_messages()

@@ -32,6 +32,15 @@ BRAND_WORDS = [
     "instagram", "whatsapp", "google", "gmail", "dhl", "ups", "fedex", "binance", "coinbase",
     "metamask", "bank", "banque",
 ]
+# Hebergeurs gratuits / plateformes ou n'importe qui cree un sous-domaine en
+# une minute : tres utilises par le phishing (voir data/url_dataset.csv.gz).
+FREE_HOSTING = (
+    "000webhostapp.com", "weebly.com", "weeblysite.com", "webflow.io", "vercel.app", "netlify.app",
+    "pages.dev", "workers.dev", "r2.dev", "github.io", "gitbook.io", "glitch.me", "web.app",
+    "firebaseapp.com", "appspot.com", "duckdns.org", "repl.co", "godaddysites.com", "square.site",
+    "blogspot.com", "wixsite.com", "dweb.link", "ipfs.io", "surge.sh", "herokuapp.com", "onrender.com",
+    "my.id", "framer.app", "carrd.co", "sites.google.com", "myshopify.com", "wordpress.com",
+)
 LURE_WORDS = [
     "login", "signin", "verify", "verif", "secure", "update", "account", "compte", "confirm",
     "wallet", "support", "service", "auth", "recover", "unlock", "bonus", "gift", "promo",
@@ -69,6 +78,11 @@ def structural_features(domain):
         1.0 if brands_in and not any(main == b for b in brands_in) else 0.0,
         sum(w in d for w in LURE_WORDS) / 3.0,
         1.0 if len(labels) >= 4 else 0.0,
+        1.0 if any(d.endswith("." + h) for h in FREE_HOSTING) else 0.0,
+        max((len(x) for x in labels), default=0) / 30.0,
+        len(re.findall(r"\d+", d)) / 3.0,
+        sum(c in "aeiou" for c in main) / max(len(main), 1),
+        1.0 if re.search(r"(.)\1\1", d) else 0.0,
     ]
 
 

@@ -27,3 +27,11 @@ def test_modele_de_domaine():
     assert m.score("tmoney-verif-compte.xyz") > 0.9
     assert m.score("service-public.gouv.tg") < 0.5
     assert m.score("mail.google.com") < 0.5
+
+
+def test_modele_de_domaine_porte_ses_seuils():
+    from url_model import load_url_model
+    m = load_url_model()
+    assert 0.5 < m.weak_threshold < m.strong_threshold < 1.0
+    assert m.score("paypal.com-verifyaccount.center") > m.strong_threshold
+    assert m.score("accounts.google.com") < m.weak_threshold
