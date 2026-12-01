@@ -132,7 +132,8 @@ fun VerdictPanel(score: Int, title: String, subtitle: String, modifier: Modifier
             }
             Column(Modifier.padding(start = 14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.text)
-                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted)
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted,
+                    modifier = Modifier.padding(top = 2.dp))
             }
         }
         RiskGauge(score, Modifier.padding(top = 12.dp))
@@ -220,7 +221,7 @@ fun ListRow(
                     color = titleColor ?: c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!subtitle.isNullOrBlank()) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = c.mutedDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = c.mutedDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             if (trailing != null) {

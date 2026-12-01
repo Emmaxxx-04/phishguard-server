@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fishguard.mobile.R
 import com.fishguard.mobile.calls.SuspectCallInfo
@@ -87,15 +88,16 @@ fun SuspectCallScreen(
 
 @Composable
 private fun KeyValue(key: String, value: String) = KeyValue(key) {
-    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = FishGuardTheme.colors.text)
+    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = FishGuardTheme.colors.text,
+        textAlign = TextAlign.End)
 }
 
 @Composable
 private fun KeyValue(key: String, value: @Composable () -> Unit) {
     val c = FishGuardTheme.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(key, style = MaterialTheme.typography.bodyMedium, color = c.muted, modifier = Modifier.weight(1f))
-        value()
+        Text(key, style = MaterialTheme.typography.bodyMedium, color = c.muted, maxLines = 1, modifier = Modifier.padding(end = 16.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { value() }
     }
     Hairline()
 }
