@@ -22,7 +22,6 @@ import com.fishguard.mobile.ui.account.AccountState
 import com.fishguard.mobile.ui.account.LoginScreen
 import com.fishguard.mobile.ui.account.LoginState
 import com.fishguard.mobile.ui.account.ThemeScreen
-import com.fishguard.mobile.ui.theme.FG_THEMES
 import com.fishguard.mobile.ui.blacklist.BlacklistScreen
 import com.fishguard.mobile.ui.blacklist.BlacklistState
 import com.fishguard.mobile.ui.blacklist.ReportScreen
@@ -186,8 +185,21 @@ class ScreenshotTest {
 
     @Test fun themeLagune() = shot("15-theme-lagune", theme = "lagune") { ThemeScreen("lagune", {}, {}) }
 
-    /** L'accueil dans chacun des thèmes (t-<id>.png), pour les comparer. */
-    @Test fun accueilTousLesThemes() = FG_THEMES.forEach { t -> shot("t-${t.id}", theme = t.id) { HomeWithBar(home) } }
+    /** L'accueil dans chacun des thèmes (t-<id>.png), pour les comparer. Un test par
+     *  thème : setContent ne peut être appelé qu'une fois par test. */
+    @Test fun accueilClair() = shot("t-clair", theme = "clair") { HomeWithBar(home) }
+    @Test fun accueilVertTogo() = shot("t-vert-togo", theme = "vert-togo") { HomeWithBar(home) }
+    @Test fun accueilCobalt() = shot("t-cobalt", theme = "cobalt") { HomeWithBar(home) }
+    @Test fun accueilAubergine() = shot("t-aubergine", theme = "aubergine") { HomeWithBar(home) }
+    @Test fun accueilBleuNuit() = shot("t-bleu-nuit", theme = "bleu-nuit") { HomeWithBar(home) }
+    @Test fun accueilCharbon() = shot("t-charbon", theme = "charbon") { HomeWithBar(home) }
+    @Test fun accueilGraphite() = shot("t-graphite", theme = "graphite") { HomeWithBar(home) }
+    @Test fun accueilLagune() = shot("t-lagune", theme = "lagune") { HomeWithBar(home) }
+    @Test fun accueilPetrole() = shot("t-petrole", theme = "petrole") { HomeWithBar(home) }
+    @Test fun accueilTerre() = shot("t-terre", theme = "terre") { HomeWithBar(home) }
+    @Test fun accueilFramboise() = shot("t-framboise", theme = "framboise") { HomeWithBar(home) }
+    @Test fun accueilRosePoudre() = shot("t-rose-poudre", theme = "rose-poudre") { HomeWithBar(home) }
+    @Test fun accueilBoisDeRose() = shot("t-bois-de-rose", theme = "bois-de-rose") { HomeWithBar(home) }
 
     @Test fun bienvenue() = shot("12-bienvenue") { OnboardingScreen {} }
 
