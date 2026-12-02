@@ -1203,6 +1203,82 @@ def api_rotate_key():
     return resp
 
 
+@app.route("/api/mobile/login", methods=["POST"])
+def api_mobile_login():
+    """Connexion de l'appli Android avec l'email et le mot de passe du site.
+    Renvoie une cle API personnelle dediee a ce telephone (montree une seule
+    fois, revocable dans Reglages > Connexions). Pas de cookie de session :
+    l'appli n'envoie ensuite que la cle (en-tete X-API-Key)."""
+    data = request.get_json(silent=True) or {}
+    email_addr = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    if not email_addr or not password:
+        return jsonify({"error": "email et mot de passe requis"}), 400
+
+    if not LOGIN_IP_LIMITER.hit(client_ip(request)) or not LOGIN_EMAIL_LIMITER.hit(email_addr):
+        return jsonify({"error": "trop de tentatives, réessayez dans 15 minutes"}), 429
+
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (email_addr,)).fetchone()
+        finally:
+            conn.close()
+    password_ok = check_password_hash(row["password_hash"] if row else _DUMMY_PASSWORD_HASH, password)
+    if not row or not password_ok:
+        return jsonify({"error": "email ou mot de passe incorrect"}), 401
+
+    LOGIN_EMAIL_LIMITER.reset(email_addr)
+    name = str(data.get("device") or "Appli mobile").strip()[:60] or "Appli mobile"
+    replaces = data.get("replaces")
+    replaces = replaces if isinstance(replaces, str) else None
+    return _issue_extension_key(row["id"], name, replaces)
+
+
+@app.route("/api/mobile/logout", methods=["POST"])
+def api_mobile_logout():
+    """Deconnexion de l'appli : revoque la cle de la requete."""
+    raw = request.headers.get("X-API-Key", "")
+    if not raw or raw.startswith(ORG_KEY_PREFIX):
+        return jsonify({"error": "cle API personnelle requise (en-tete X-API-Key)"}), 401
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            row = resolve_user_key(conn, raw)
+            if row:
+                revoke_user_key(conn, row["user_id"], row["id"])
+                conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/me")
+@api_key_or_login_required
+def api_me():
+    """Compte courant, pour l'ecran Compte de l'appli mobile."""
+    user_id = resolve_current_user_id()
+    if user_id is None:
+        return jsonify({"error": "cle API personnelle requise"}), 401
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            user = conn.execute("SELECT display_name, email FROM users WHERE id = ?", (user_id,)).fetchone()
+            stats = conn.execute(
+                "SELECT COUNT(*) total, SUM(CASE WHEN label = 'PHISHING' THEN 1 ELSE 0 END) arnaques "
+                "FROM analyses WHERE user_id = ?", (user_id,)).fetchone()
+        finally:
+            conn.close()
+    if not user:
+        return jsonify({"error": "utilisateur introuvable"}), 404
+    return jsonify({
+        "nom": user["display_name"] or user["email"].split("@")[0],
+        "email": user["email"],
+        "analyses": stats["total"] or 0,
+        "arnaques": stats["arnaques"] or 0,
+    })
+
+
 def _render_settings(error=None, status=200, mailbox_override=False, **extra):
     """Page Reglages avec ses donnees (profil, boite mail, cles API)."""
     with DB_LOCK:

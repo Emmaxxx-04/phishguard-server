@@ -1,6 +1,8 @@
 <resources>
+    <!-- Fond aubergine du thème sombre (identique au site) : évite un flash clair au lancement. -->
     <style name="Theme.FishGuard" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#080C11</item>
-        <item name="android:windowBackground">#080C11</item>
+        <item name="android:statusBarColor">#17101D</item>
+        <item name="android:navigationBarColor">#17101D</item>
+        <item name="android:windowBackground">#17101D</item>
     </style>
 </resources>

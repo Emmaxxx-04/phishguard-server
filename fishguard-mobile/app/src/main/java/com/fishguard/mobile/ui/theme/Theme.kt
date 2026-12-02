@@ -6,71 +6,50 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 
 /** Mode d'affichage choisi par l'utilisateur (persisté via DataStore). */
 enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Couleurs additionnelles non couvertes par le ColorScheme Material3 standard. */
-data class ExtendedColors(
-    val surface: Color,
-    val surfaceAlt: Color,
-    val line: Color,
-    val textMuted: Color
-)
+val LocalFgColors = staticCompositionLocalOf { DarkColors }
 
-private val DarkExtended = ExtendedColors(
-    surface = SurfaceDark,
-    surfaceAlt = SurfaceDarkAlt,
-    line = LineDark,
-    textMuted = TextMutedDark
-)
-
-private val LightExtended = ExtendedColors(
-    surface = SurfaceLight,
-    surfaceAlt = SurfaceLightAlt,
-    line = LineLight,
-    textMuted = TextMutedLight
-)
-
-val LocalExtendedColors = staticCompositionLocalOf { DarkExtended }
-
-private val FishGuardDarkScheme = darkColorScheme(
-    primary = BrandCyan,
-    secondary = BrandBlue,
-    error = RiskCritical,
-    background = BgDark,
-    surface = SurfaceDark,
-    onBackground = TextPrimaryDark,
-    onSurface = TextPrimaryDark,
-    outline = LineDark
-)
-
-private val FishGuardLightScheme = lightColorScheme(
-    primary = BrandBlue,
-    secondary = BrandNavy,
-    error = RiskCritical,
-    background = BgLight,
-    surface = SurfaceLight,
-    onBackground = TextPrimaryLight,
-    onSurface = TextPrimaryLight,
-    outline = LineLight
-)
-
-/** Petit accesseur pratique : `FishGuardTheme.colors.surface` depuis n'importe quel composable. */
+/** `FishGuardTheme.colors.accent` depuis n'importe quel composable. */
 object FishGuardTheme {
-    val colors: ExtendedColors
-        @Composable get() = LocalExtendedColors.current
+    val colors: FgColors
+        @Composable get() = LocalFgColors.current
+}
+
+private fun scheme(c: FgColors) = if (c.isDark) {
+    darkColorScheme(
+        primary = c.accent, onPrimary = c.onAccent,
+        secondary = c.accent2, onSecondary = c.onAccent,
+        error = c.danger, onError = c.bg,
+        background = c.bg, onBackground = c.text,
+        surface = c.bg, onSurface = c.text,
+        surfaceVariant = c.surface, onSurfaceVariant = c.muted,
+        surfaceContainer = c.surface, surfaceContainerHigh = c.surface2,
+        surfaceContainerHighest = c.surface2, surfaceContainerLow = c.surface,
+        outline = c.line2, outlineVariant = c.line
+    )
+} else {
+    lightColorScheme(
+        primary = c.accent, onPrimary = c.onAccent,
+        secondary = c.accent2, onSecondary = c.onAccent,
+        error = c.danger, onError = c.bg,
+        background = c.bg, onBackground = c.text,
+        surface = c.bg, onSurface = c.text,
+        surfaceVariant = c.surface, onSurfaceVariant = c.muted,
+        surfaceContainer = c.surface, surfaceContainerHigh = c.surface2,
+        surfaceContainerHighest = c.surface2, surfaceContainerLow = c.surface,
+        outline = c.line2, outlineVariant = c.line
+    )
 }
 
 @Composable
 fun FishGuardTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
-    val colorScheme = if (darkTheme) FishGuardDarkScheme else FishGuardLightScheme
-    val extended = if (darkTheme) DarkExtended else LightExtended
-
-    CompositionLocalProvider(LocalExtendedColors provides extended) {
+    val colors = if (darkTheme) DarkColors else LightColors
+    CompositionLocalProvider(LocalFgColors provides colors) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = scheme(colors),
             typography = FishGuardTypography,
             content = content
         )

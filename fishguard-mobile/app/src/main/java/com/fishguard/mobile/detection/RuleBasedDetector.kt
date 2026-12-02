@@ -28,8 +28,9 @@ class RuleBasedDetector {
         var rawScore = 0
 
         for (pattern in ScamPatterns.all) {
-            if (pattern.regex.containsMatchIn(text)) {
-                matched += ThreatSignal(pattern.category, pattern.explanation, pattern.weight)
+            val hits = pattern.regex.findAll(text).map { it.value.trim() }.filter { it.isNotEmpty() }.distinct().take(4).toList()
+            if (hits.isNotEmpty()) {
+                matched += ThreatSignal(pattern.category, pattern.explanation, pattern.weight, excerpts = hits)
                 rawScore += pattern.weight
             }
         }

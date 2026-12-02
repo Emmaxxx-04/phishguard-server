@@ -36,6 +36,10 @@
          sans ça, un numéro inconnu ne recevrait qu'une simple notification. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- Bouton « Refuser l'appel » de l'écran Appel suspect (raccroche l'appel
+         qui sonne). Demandée seulement quand la protection des appels est activée. -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+
     <application
         android:name=".FishGuardApp"
         android:allowBackup="false"
@@ -48,6 +52,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.FishGuard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -62,6 +68,20 @@
         -->
         <activity
             android:name=".calls.CallProtectionActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.FishGuard"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true" />
+
+        <!--
+          Appel d'un numéro de la liste noire : écran plein, par-dessus l'écran
+          verrouillé, qui explique pourquoi le numéro est signalé.
+        -->
+        <activity
+            android:name=".calls.SuspectCallActivity"
             android:exported="false"
             android:label="@string/app_name"
             android:theme="@style/Theme.FishGuard"

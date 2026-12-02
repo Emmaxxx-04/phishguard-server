@@ -30,6 +30,18 @@ class NotificationCaptureService : NotificationListenerService() {
             "com.android.mms",
             "com.samsung.android.messaging"
         )
+        /** Autres messageries surveillées (réglage « Telegram, Messenger... »). */
+        private val OTHER_MESSAGING_PACKAGES = mapOf(
+            "org.telegram.messenger" to "Telegram",
+            "org.telegram.messenger.web" to "Telegram",
+            "org.thunderdog.challegram" to "Telegram",
+            "com.facebook.orca" to "Messenger",
+            "com.facebook.mlite" to "Messenger",
+            "org.thoughtcrime.securesms" to "Signal",
+            "com.imo.android.imoim" to "imo",
+            "com.viber.voip" to "Viber",
+            "com.instagram.android" to "Instagram"
+        )
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -56,10 +68,12 @@ class NotificationCaptureService : NotificationListenerService() {
                     if (!app.settingsRepository.monitorSms.first()) return@launch
                     "SMS"
                 }
-                else -> {
+                in OTHER_MESSAGING_PACKAGES -> {
                     if (!app.settingsRepository.monitorOtherNotifs.first()) return@launch
-                    sender.ifBlank { pkg }
+                    OTHER_MESSAGING_PACKAGES.getValue(pkg)
                 }
+                // Banque, actualités, jeux... : jamais lus.
+                else -> return@launch
             }
 
             val filterSettings = NotificationFilter.FilterSettings(

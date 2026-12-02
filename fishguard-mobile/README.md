@@ -1,61 +1,45 @@
-# FishGuard Mobile — MVP Android
+# FishGuard Mobile (Android)
 
-## Distribuer l'app à ton équipe sans Android Studio
+## Version 0.2.0 : refonte
 
-J'ai ajouté un pipeline GitHub Actions (`.github/workflows/build-apk.yml`) qui
-compile automatiquement un `.apk` installable à chaque mise à jour du projet.
-Tes coéquipiers n'ont besoin que d'un téléphone Android — pas d'Android Studio.
+- **Identité du site** : fond aubergine, accent safran, police Oxanium (SIL Open
+  Font License, fichiers dans `res/font/`), surfaces plates et fines lignes, jauge
+  de risque 0-30-55-100. Couleurs : `ui/theme/Color.kt` (deux palettes, comme les
+  deux blocs de jetons de `static/css/theme.css`).
+- **4 onglets** : Accueil, Vérifier (message, lien, numéro, QR code), Liste noire,
+  Compte. Écrans empilés : verdict d'une alerte, historique, signaler, connexion,
+  apprendre, réglages avancés.
+- **Compte du site** : connexion par email et mot de passe (`POST /api/mobile/login`),
+  le téléphone reçoit sa propre clé, révocable dans Réglages > Connexions du site.
+  Plus d'URL ni de clé à taper.
+- **Score du serveur corrigé** : `/api/analyze` renvoie un score entre 0 et 1, que
+  l'appli lisait comme un entier : le mode serveur échouait et l'appli se rabattait
+  sans rien dire sur l'analyse locale. Les fiches d'explication du site (passages
+  surlignés) sont maintenant affichées.
+- **Liste noire communautaire** : copie locale de `GET /api/liste-noire`, mise à jour
+  toutes les 12 h. Un appel d'un numéro confirmé est refusé (réglable) ou signalé par
+  l'écran « Appel suspect » ; un SMS dont l'expéditeur, un lien ou un numéro est listé
+  passe en arnaque. Signalement depuis l'appli (`POST /api/signalements`) et suivi
+  (`GET /api/signalements/mine`).
+- **Compilation** : `org.vosk:vosk-android:0.3.40` n'existe sur aucun dépôt, le projet
+  ne compilait pas. Remplacé par `com.alphacephei:vosk-android:0.3.47`.
 
-**Mise en place (une seule fois) :**
+## Récupérer l'APK
 
-1. Crée un **dépôt privé** sur GitHub.
-2. Depuis ce dossier, pousse le projet :
-   ```bash
-   git init
-   git add .
-   git commit -m "FishGuard mobile"
-   git branch -M main
-   git remote add origin https://github.com/<ton-compte>/<ton-repo>.git
-   git push -u origin main
-   ```
-3. **Ajoute tes coéquipiers comme collaborateurs** (obligatoire pour un dépôt
-   privé, sinon le lien de téléchargement leur demandera de se connecter sans
-   succès) : sur GitHub → onglet **Settings** du dépôt → **Collaborators** →
-   **Add people** → entre leur nom d'utilisateur ou email GitHub. Ils doivent
-   accepter l'invitation (email ou notification GitHub) pour avoir accès.
-4. Va dans l'onglet **Actions** du dépôt : le build se déclenche
-   automatiquement (~5-10 minutes). S'il ne se lance pas tout seul, clique sur
-   le workflow "Build FishGuard APK" puis **"Run workflow"**.
-5. Une fois terminé (coche verte) : onglet **Releases** du dépôt → l'APK est
-   attaché → copie le lien de téléchargement direct du fichier `.apk` (clic
-   droit sur le fichier → "Copier l'adresse du lien") et partage-le dans votre
-   groupe.
+Le workflow GitHub Actions **Appli Android** (`.github/workflows/android.yml`) compile
+l'appli à chaque modification de `fishguard-mobile/` :
 
-**Pour tes coéquipiers :** ils doivent être **connectés à leur compte GitHub**
-(dans le navigateur du téléphone, ou via l'app GitHub) avant d'ouvrir le lien —
-sinon le téléchargement d'un fichier de release privé échoue avec une erreur
-403. Une fois connectés, ils cliquent le lien, téléchargent le `.apk`,
-acceptent "Installer depuis une source inconnue" si demandé, et l'app
-s'installe. Ils n'ouvrent jamais Android Studio.
+1. Onglet **Actions** du dépôt > **Appli Android** > dernière exécution verte.
+2. En bas, artefact **fishguard-debug-apk** : un zip qui contient le `.apk`.
+3. Sur le téléphone : ouvrir le `.apk`, accepter « Installer depuis une source inconnue ».
 
-**Important** : ce build est un APK de **debug**, parfait pour tester en
-équipe, mais pas destiné à une publication sur le Play Store (il faudra alors
-une vraie signature de release — je peux t'aider à mettre ça en place le
-moment venu).
+C'est un APK de **debug** (tests en équipe), pas une version pour le Play Store.
 
-**Si un jour vous voulez zéro friction de connexion GitHub** (lien qui marche
-pour n'importe qui sans compte) : deux options que je peux mettre en place —
-rendre le dépôt public, ou passer par Firebase App Distribution (expérience
-plus proche d'un app store, avec liens d'invitation dédiés aux testeurs).
-
-**Si tu veux juste un APK une fois, sans mettre en place GitHub** : ouvre le
-projet dans Android Studio sur ta machine une seule fois → menu **Build > Build
-Bundle(s) / APK(s) > Build APK(s)** → le fichier apparaît dans
-`app/build/outputs/apk/debug/` → partage-le directement (Drive, WhatsApp Web...).
+Le même workflow lance les tests et dessine chaque écran avec Robolectric (sans
+émulateur) : artefact **captures**, fichiers PNG. Pour les produire en local :
+`gradle testDebugUnitTest` dans ce dossier, puis `app/build/captures/`.
 
 ---
-
-
 
 ## Corrections et nouveautés (dernière itération)
 

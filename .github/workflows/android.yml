@@ -1,0 +1,54 @@
+name: Appli Android
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["fishguard-mobile/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["fishguard-mobile/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Tests et captures d'écran (Robolectric)
+        working-directory: fishguard-mobile
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Captures dans le journal (lisibles sans télécharger l'artefact)
+        if: always()
+        working-directory: fishguard-mobile/app/build/captures
+        run: |
+          for f in *.png; do
+            echo "CAPTURE-BEGIN $f"
+            base64 -w 120 "$f"
+            echo "CAPTURE-END"
+          done
+      - name: APK de test
+        working-directory: fishguard-mobile
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: fishguard-mobile/app/build/captures/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fishguard-debug-apk
+          path: fishguard-mobile/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rapports-tests
+          path: fishguard-mobile/app/build/reports/
+          if-no-files-found: ignore
