@@ -7,16 +7,6 @@
 <link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
-<script>
-  // Applique le theme AVANT le premier rendu, pour eviter un flash de la
-  // mauvaise couleur au chargement. Ordre de priorite : choix explicite
-  // deja enregistre > preference systeme > sombre par defaut.
-  (function(){
-    var saved = localStorage.getItem('fishguard-theme');
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
 <style>
   :root{
     /* Palette "carnet de bord maritime" : eau profonde + laiton d'hameçon,
@@ -595,10 +585,8 @@ window.fetch = async function(...args){
 };
 
 function toggleTheme(){
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('fishguard-theme', next);
+  // Lune/soleil : dernier theme sombre ou clair choisi (voir _theme.html).
+  if(window.fgTheme) window.fgTheme.basculer();
 }
 
 (function(){

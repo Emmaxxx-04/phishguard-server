@@ -21,6 +21,7 @@ import com.fishguard.mobile.ui.account.AccountScreen
 import com.fishguard.mobile.ui.account.AccountState
 import com.fishguard.mobile.ui.account.LoginScreen
 import com.fishguard.mobile.ui.account.LoginState
+import com.fishguard.mobile.ui.account.ThemeScreen
 import com.fishguard.mobile.ui.blacklist.BlacklistScreen
 import com.fishguard.mobile.ui.blacklist.BlacklistState
 import com.fishguard.mobile.ui.blacklist.ReportScreen
@@ -79,9 +80,10 @@ class ScreenshotTest {
         threat(3, "+228 70 45 12 88", "Appel", "Appel d'un numéro signalé", 88, at(18, 40, 2))
     )
 
-    private fun shot(name: String, dark: Boolean = true, content: @Composable () -> Unit) {
+    /** Clair par défaut depuis 0.2.1, comme l'appli. */
+    private fun shot(name: String, theme: String = "clair", content: @Composable () -> Unit) {
         compose.setContent {
-            FishGuardTheme(darkTheme = dark) {
+            FishGuardTheme(themeId = theme) {
                 Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) { content() } }
             }
         }
@@ -108,7 +110,7 @@ class ScreenshotTest {
 
     @Test fun accueil() = shot("1-accueil") { HomeWithBar(home) }
 
-    @Test fun accueilClair() = shot("7-accueil-clair", dark = false) { HomeWithBar(home) }
+    @Test fun accueilSombre() = shot("7-accueil-sombre", theme = "aubergine") { HomeWithBar(home) }
 
     @Test fun accueilAActiver() = shot("9-accueil-premier-lancement") {
         HomeWithBar(HomeState(sms = Guard.ON, notifications = Guard.TODO, calls = Guard.TODO, now = now))
@@ -118,7 +120,7 @@ class ScreenshotTest {
         VerdictScreen(VerdictState(alerts[0], floozSignals, now = now), {}, {}, {}, {})
     }
 
-    @Test fun verdictClair() = shot("8-verdict-clair", dark = false) {
+    @Test fun verdictSombre() = shot("8-verdict-sombre", theme = "aubergine") {
         VerdictScreen(VerdictState(alerts[0], floozSignals, now = now), {}, {}, {}, {})
     }
 
@@ -178,6 +180,26 @@ class ScreenshotTest {
     @Test fun signaler() = shot("11-signaler") {
         ReportScreen(ReportState(type = "numero", value = "+228 93 07 61 20", category = "faux_transfert"), {}, {}, {}, {}, {}, {})
     }
+
+    @Test fun theme() = shot("14-theme") { ThemeScreen("clair", {}, {}) }
+
+    @Test fun themeLagune() = shot("15-theme-lagune", theme = "lagune") { ThemeScreen("lagune", {}, {}) }
+
+    /** L'accueil dans chacun des thèmes (t-<id>.png), pour les comparer. Un test par
+     *  thème : setContent ne peut être appelé qu'une fois par test. */
+    @Test fun accueilClair() = shot("t-clair", theme = "clair") { HomeWithBar(home) }
+    @Test fun accueilVertTogo() = shot("t-vert-togo", theme = "vert-togo") { HomeWithBar(home) }
+    @Test fun accueilCobalt() = shot("t-cobalt", theme = "cobalt") { HomeWithBar(home) }
+    @Test fun accueilAubergine() = shot("t-aubergine", theme = "aubergine") { HomeWithBar(home) }
+    @Test fun accueilBleuNuit() = shot("t-bleu-nuit", theme = "bleu-nuit") { HomeWithBar(home) }
+    @Test fun accueilCharbon() = shot("t-charbon", theme = "charbon") { HomeWithBar(home) }
+    @Test fun accueilGraphite() = shot("t-graphite", theme = "graphite") { HomeWithBar(home) }
+    @Test fun accueilLagune() = shot("t-lagune", theme = "lagune") { HomeWithBar(home) }
+    @Test fun accueilPetrole() = shot("t-petrole", theme = "petrole") { HomeWithBar(home) }
+    @Test fun accueilTerre() = shot("t-terre", theme = "terre") { HomeWithBar(home) }
+    @Test fun accueilFramboise() = shot("t-framboise", theme = "framboise") { HomeWithBar(home) }
+    @Test fun accueilRosePoudre() = shot("t-rose-poudre", theme = "rose-poudre") { HomeWithBar(home) }
+    @Test fun accueilBoisDeRose() = shot("t-bois-de-rose", theme = "bois-de-rose") { HomeWithBar(home) }
 
     @Test fun bienvenue() = shot("12-bienvenue") { OnboardingScreen {} }
 

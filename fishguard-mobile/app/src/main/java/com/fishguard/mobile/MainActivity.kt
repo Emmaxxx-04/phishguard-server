@@ -13,7 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -65,9 +64,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val onboardingDone by app.settingsRepository.onboardingDone.collectAsState(initial = null)
             val themeMode by vm.themeMode.collectAsState()
-            val dark = when (themeMode) { "LIGHT" -> false; "DARK" -> true; else -> isSystemInDarkTheme() }
-
-            FishGuardTheme(darkTheme = dark) {
+            FishGuardTheme(themeId = themeMode) {
                 Surface(Modifier.fillMaxSize()) {
                     when (onboardingDone) {
                         null -> Unit // DataStore pas encore lu : rien, pour éviter un flash

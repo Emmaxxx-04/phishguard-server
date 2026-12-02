@@ -20,6 +20,7 @@ import com.fishguard.mobile.ui.home.Guard
 import com.fishguard.mobile.ui.home.HomeState
 import com.fishguard.mobile.work.BlacklistSyncWorker
 import kotlinx.coroutines.Job
+import com.fishguard.mobile.ui.theme.THEME_DEFAUT
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ class AppViewModel(private val app: FishGuardApp) : ViewModel() {
 
     private fun <T> Flow<T>.state(initial: T) = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
-    val themeMode = settings.themeMode.state("SYSTEM")
+    val themeMode = settings.themeMode.state(THEME_DEFAUT)
 
     // ------------------------------------------------------------------ accueil
     val home: StateFlow<HomeState> = combine(

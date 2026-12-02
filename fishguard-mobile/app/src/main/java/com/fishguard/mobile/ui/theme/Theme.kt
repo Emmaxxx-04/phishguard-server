@@ -1,5 +1,6 @@
 package com.fishguard.mobile.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -7,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 
-/** Mode d'affichage choisi par l'utilisateur (persisté via DataStore). */
-enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 
 val LocalFgColors = staticCompositionLocalOf { DarkColors }
 
@@ -44,9 +43,17 @@ private fun scheme(c: FgColors) = if (c.isDark) {
     )
 }
 
+/** Thème choisi dans Compte > Thème (identifiant de [FG_THEMES], ou « auto »). */
 @Composable
-fun FishGuardTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
-    val colors = if (darkTheme) DarkColors else LightColors
+fun FishGuardTheme(themeId: String?, content: @Composable () -> Unit) =
+    FishGuardTheme(couleursDuTheme(themeId, isSystemInDarkTheme()), content)
+
+@Composable
+fun FishGuardTheme(darkTheme: Boolean, content: @Composable () -> Unit) =
+    FishGuardTheme(if (darkTheme) DarkColors else LightColors, content)
+
+@Composable
+fun FishGuardTheme(colors: FgColors, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalFgColors provides colors) {
         MaterialTheme(
             colorScheme = scheme(colors),

@@ -298,3 +298,148 @@ body *:not(abbr){text-transform:none !important}
 label, .ck-kicker, .st-kicker, .kicker, th{letter-spacing:0 !important}
 .ck-kicker, .st-kicker, .kicker{color:var(--muted-dim) !important; font-size:13px !important; font-weight:500 !important}
 .ck-card::before, .ck-card::after, .st-panel::before, .settings-card::before{content:none !important}
+
+/* =====================================================================
+   Themes au choix (Reglages > Theme). data-theme dit clair ou sombre,
+   data-palette dit lequel. Pose par _theme.html avant le premier rendu.
+   Les etats (rouge, orange, vert) restent ceux du mode clair ou sombre.
+   .fg-apercu reprend les memes jetons pour les vignettes du selecteur.
+   ===================================================================== */
+html[data-palette="clair"], .fg-apercu[data-palette="clair"]{
+  --bg:#FAF8FB; --bg-deep:#FAF8FB; --surface:#FFFFFF; --surface-2:#F3EFF5;
+  --panel:#FFFFFF; --panel-2:#F3EFF5; --line:#E4DDE9; --line-2:#CFC4D8;
+  --text:#1E1426; --muted:#56495F; --muted-dim:#83778C;
+  --accent:#1E1426; --on-accent:#FFFFFF; --accent-2:#6B2E8C;
+}
+html[data-palette="vert-togo"], .fg-apercu[data-palette="vert-togo"]{
+  --bg:#F6F7F4; --bg-deep:#F6F7F4; --surface:#FFFFFF; --surface-2:#EFF0EC;
+  --panel:#FFFFFF; --panel-2:#EFF0EC; --line:#DCE1D8; --line-2:#C7CEC3;
+  --text:#1F2218; --muted:#565A4E; --muted-dim:#84887B;
+  --accent:#1F2218; --on-accent:#FFFFFF; --accent-2:#0E6B45;
+}
+html[data-palette="cobalt"], .fg-apercu[data-palette="cobalt"]{
+  --bg:#FBFBFC; --bg-deep:#FBFBFC; --surface:#FFFFFF; --surface-2:#F3F3F5;
+  --panel:#FFFFFF; --panel-2:#F3F3F5; --line:#E1E4EA; --line-2:#CCD0D8;
+  --text:#181822; --muted:#4E4E5A; --muted-dim:#7C7C87;
+  --accent:#181822; --on-accent:#FFFFFF; --accent-2:#2346B0;
+}
+html[data-palette="aubergine"], .fg-apercu[data-palette="aubergine"]{
+  --bg:#17101D; --bg-deep:#17101D; --surface:#1F1727; --surface-2:#271E31;
+  --panel:#1F1727; --panel-2:#271E31; --line:#352A40; --line-2:#463955;
+  --text:#F3EEF6; --muted:#B9ADC4; --muted-dim:#857892;
+  --accent:#F2B632; --on-accent:#17101D; --accent-2:#D9C4EA;
+}
+html[data-palette="bleu-nuit"], .fg-apercu[data-palette="bleu-nuit"]{
+  --bg:#10102C; --bg-deep:#10102C; --surface:#161737; --surface-2:#1D1D42;
+  --panel:#161737; --panel-2:#1D1D42; --line:#282951; --line-2:#353668;
+  --text:#EBECF9; --muted:#A6A7CB; --muted-dim:#70719A;
+  --accent:#F2B632; --on-accent:#10102C; --accent-2:#C4C5EA;
+}
+html[data-palette="charbon"], .fg-apercu[data-palette="charbon"]{
+  --bg:#121314; --bg-deep:#121314; --surface:#1B1C1D; --surface-2:#232426;
+  --panel:#1B1C1D; --panel-2:#232426; --line:#303134; --line-2:#424346;
+  --text:#F1F2F3; --muted:#B6B8BB; --muted-dim:#838487;
+  --accent:#F2B632; --on-accent:#121314; --accent-2:#C4D1EA;
+}
+html[data-palette="graphite"], .fg-apercu[data-palette="graphite"]{
+  --bg:#121315; --bg-deep:#121315; --surface:#1A1B1E; --surface-2:#222427;
+  --panel:#1A1B1E; --panel-2:#222427; --line:#2F3135; --line-2:#404348;
+  --text:#F1F2F3; --muted:#B5B7BC; --muted-dim:#828488;
+  --accent:#F2B632; --on-accent:#121315; --accent-2:#C4D1EA;
+}
+html[data-palette="lagune"], .fg-apercu[data-palette="lagune"]{
+  --bg:#0A1A18; --bg-deep:#0A1A18; --surface:#102523; --surface-2:#16302E;
+  --panel:#102523; --panel-2:#16302E; --line:#21403D; --line-2:#2E5653;
+  --text:#ECF8F7; --muted:#A7CAC7; --muted-dim:#719996;
+  --accent:#F2B632; --on-accent:#0A1A18; --accent-2:#C4EAE7;
+}
+html[data-palette="petrole"], .fg-apercu[data-palette="petrole"]{
+  --bg:#0C1A1C; --bg-deep:#0C1A1C; --surface:#122427; --surface-2:#192E31;
+  --panel:#122427; --panel-2:#192E31; --line:#243D41; --line-2:#325357;
+  --text:#ECF6F8; --muted:#A9C4C8; --muted-dim:#739297;
+  --accent:#F2B632; --on-accent:#0C1A1C; --accent-2:#C4E5EA;
+}
+html[data-palette="terre"], .fg-apercu[data-palette="terre"]{
+  --bg:#16110D; --bg-deep:#16110D; --surface:#201A13; --surface-2:#2A221B;
+  --panel:#201A13; --panel-2:#2A221B; --line:#393026; --line-2:#4E4236;
+  --text:#F6F2EE; --muted:#C3B9AE; --muted-dim:#918579;
+  --accent:#F2B632; --on-accent:#16110D; --accent-2:#EAD7C4;
+}
+html[data-palette="framboise"], .fg-apercu[data-palette="framboise"]{
+  --bg:#210E17; --bg-deep:#210E17; --surface:#2C1420; --surface-2:#361B28;
+  --panel:#2C1420; --panel-2:#361B28; --line:#462635; --line-2:#5C3447;
+  --text:#F8ECF2; --muted:#C9A8B8; --muted-dim:#977384;
+  --accent:#F2B632; --on-accent:#210E17; --accent-2:#EAC4D6;
+}
+html[data-palette="rose-poudre"], .fg-apercu[data-palette="rose-poudre"]{
+  --bg:#24181C; --bg-deep:#24181C; --surface:#2D1F25; --surface-2:#36272D;
+  --panel:#2D1F25; --panel-2:#36272D; --line:#45343A; --line-2:#59444C;
+  --text:#F5EFF1; --muted:#C0B1B7; --muted-dim:#8E7C83;
+  --accent:#F2B632; --on-accent:#24181C; --accent-2:#EAC4D3;
+}
+html[data-palette="bois-de-rose"], .fg-apercu[data-palette="bois-de-rose"]{
+  --bg:#2F1923; --bg-deep:#2F1923; --surface:#38202B; --surface-2:#422834;
+  --panel:#38202B; --panel-2:#422834; --line:#513441; --line-2:#664353;
+  --text:#F6EEF2; --muted:#C5ACB7; --muted-dim:#937784;
+  --accent:#F2B632; --on-accent:#2F1923; --accent-2:#EAC4D5;
+}
+html[data-palette="ardoise"], .fg-apercu[data-palette="ardoise"]{
+  --bg:#1B1223; --bg-deep:#1B1223; --surface:#24192D; --surface-2:#2C2037;
+  --panel:#24192D; --panel-2:#2C2037; --line:#3A2C46; --line-2:#4C3A5C;
+  --text:#F3EEE6; --muted:#CDBFD6; --muted-dim:#958AA0;
+  --accent:#F2B632; --on-accent:#1B1223; --accent-2:#D8C4EA;
+  --f-body:'Andika',system-ui,sans-serif; --f-display:'Kalam',system-ui,sans-serif;
+}
+html[data-palette="lisiere"], .fg-apercu[data-palette="lisiere"]{
+  --bg:#160C1E; --bg-deep:#160C1E; --surface:#1F1229; --surface-2:#281834;
+  --panel:#1F1229; --panel-2:#281834; --line:#362444; --line-2:#48315A;
+  --text:#F3ECF8; --muted:#BBA7CA; --muted-dim:#887199;
+  --accent:#F2B632; --on-accent:#160C1E; --accent-2:#B3A8F2;
+  --f-body:'Karla',system-ui,sans-serif; --f-display:'Rammetto One',system-ui,sans-serif;
+}
+html[data-palette="panneau"], .fg-apercu[data-palette="panneau"]{
+  --bg:#160D1D; --bg-deep:#160D1D; --surface:#1E1327; --surface-2:#271A32;
+  --panel:#1E1327; --panel-2:#271A32; --line:#352541; --line-2:#473357;
+  --text:#FFFDF7; --muted:#BAA9C8; --muted-dim:#877496;
+  --accent:#F2B632; --on-accent:#160D1D; --accent-2:#5FD3A4;
+  --f-body:'Overpass',system-ui,sans-serif; --f-display:'Overpass',system-ui,sans-serif;
+}
+html[data-palette="melange"], .fg-apercu[data-palette="melange"]{
+  --bg:#1B1223; --bg-deep:#1B1223; --surface:#24192D; --surface-2:#2C2037;
+  --panel:#24192D; --panel-2:#2C2037; --line:#3A2C46; --line-2:#4C3A5C;
+  --text:#F3EEE6; --muted:#CDBFD6; --muted-dim:#958AA0;
+  --accent:#F2B632; --on-accent:#1B1223; --accent-2:#D8C4EA;
+  --f-body:'Andika',system-ui,sans-serif; --f-display:'Rammetto One',system-ui,sans-serif;
+}
+/* Styles avec leur propre police de titre (Ardoise, Lisiere, Panneau, Melange) */
+html[data-palette] h1, html[data-palette] h2, html[data-palette] h3,
+html[data-palette] .welcome-title, html[data-palette] .sidebar-brand-text{font-family:var(--f-display) !important}
+
+/* ---------- Selecteur de theme (Reglages) ---------- */
+.fg-themes-groupe{margin:22px 0 10px; font-size:13px; font-weight:600; color:var(--muted)}
+.fg-themes-groupe:first-child{margin-top:4px}
+.fg-themes{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px}
+@media(max-width:560px){ .fg-themes{grid-template-columns:1fr 1fr; gap:10px} .fg-apercu{height:72px} .fg-theme-nom{flex-direction:column; gap:2px} }
+.fg-theme{display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; width:100%; margin:0 !important; padding:0 !important; transform:none !important; text-align:left; cursor:pointer;
+  background:var(--surface) !important; border:1px solid var(--line) !important; color:var(--text) !important;
+  border-radius:var(--radius) !important; overflow:hidden}
+.fg-theme:hover{border-color:var(--line-2) !important; filter:none !important}
+.fg-theme[aria-checked="true"]{border-color:var(--accent) !important; box-shadow:0 0 0 1px var(--accent) !important}
+.fg-apercu{display:grid; grid-template-columns:30% 1fr; height:86px; background:var(--bg); color:var(--text);
+  border-bottom:1px solid var(--line)}
+.fg-apercu .a-menu{border-right:1px solid var(--line); padding:10px 8px; display:flex; flex-direction:column; gap:6px}
+.fg-apercu .a-menu i{display:block; height:5px; border-radius:2px; background:var(--line-2)}
+.fg-apercu .a-menu i:first-child{background:var(--accent); width:80%}
+.fg-apercu .a-corps{padding:9px 10px; display:flex; flex-direction:column; gap:6px}
+.fg-apercu .a-titre{font-family:var(--f-display) !important; font-weight:700; font-size:14px; line-height:16px; height:16px; overflow:hidden; color:var(--text)}
+.fg-apercu .a-carte{flex:1; background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:6px;
+  display:flex; align-items:center; gap:6px}
+.fg-apercu .a-carte b{display:block; height:5px; flex:1; border-radius:2px;
+  background:linear-gradient(90deg, #3FBF8F 0 30%, #E8A33A 30% 55%, #F0563A 55%)}
+.fg-apercu .a-carte s{display:block; width:22px; height:12px; border-radius:3px; background:var(--accent-2); text-decoration:none}
+.fg-theme-nom{display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:9px 11px 10px; font-size:14px; font-weight:600}
+.fg-theme-nom small{font-size:12px; font-weight:500; color:var(--muted-dim)}
+.fg-theme[aria-checked="true"] .fg-theme-nom small{color:var(--text)}
+.fg-split{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line)}
+.fg-split .fg-apercu{grid-template-columns:1fr; border-bottom:0}
+.fg-split .fg-apercu .a-menu{display:none}

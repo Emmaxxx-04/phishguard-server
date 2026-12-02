@@ -36,6 +36,7 @@ import com.fishguard.mobile.ui.AppViewModel
 import com.fishguard.mobile.ui.account.AccountScreen
 import com.fishguard.mobile.ui.account.AdvancedScreen
 import com.fishguard.mobile.ui.account.LoginScreen
+import com.fishguard.mobile.ui.account.ThemeScreen
 import com.fishguard.mobile.ui.blacklist.BlacklistScreen
 import com.fishguard.mobile.ui.blacklist.ReportScreen
 import com.fishguard.mobile.ui.check.CheckScreen
@@ -148,7 +149,7 @@ fun FishGuardNavHost(vm: AppViewModel, system: SystemActions, openThreatId: Long
                     },
                     onCalls = system.requestCallScreening,
                     onDetectionMode = vm::setDetectionMode,
-                    onTheme = vm::setTheme,
+                    onTheme = { nav.navigate("theme") },
                     onSensitivity = vm::setSensitivity,
                     onLearn = { nav.navigate("apprendre") },
                     onAdvanced = { nav.navigate("avance") },
@@ -208,6 +209,10 @@ fun FishGuardNavHost(vm: AppViewModel, system: SystemActions, openThreatId: Long
                 )
             }
             composable("apprendre") { LearnScreen(onBack = { nav.popBackStack() }) }
+            composable("theme") {
+                val theme by vm.themeMode.collectAsState()
+                ThemeScreen(theme, onBack = { nav.popBackStack() }, onSelect = vm::setTheme)
+            }
             composable("avance") {
                 val s by vm.advanced.collectAsState()
                 AdvancedScreen(

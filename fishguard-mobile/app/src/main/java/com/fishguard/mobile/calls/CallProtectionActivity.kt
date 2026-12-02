@@ -7,7 +7,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -22,6 +21,7 @@ import com.fishguard.mobile.ui.calls.CallConsentScreen
 import com.fishguard.mobile.ui.calls.CallProtectionLiveScreen
 import com.fishguard.mobile.ui.calls.CallSummaryScreen
 import com.fishguard.mobile.ui.theme.FishGuardTheme
+import com.fishguard.mobile.ui.theme.THEME_DEFAUT
 import kotlinx.coroutines.launch
 
 private enum class ProtectionStage { CONSENT, LIVE, SUMMARY }
@@ -55,18 +55,12 @@ class CallProtectionActivity : ComponentActivity() {
         val app = application as FishGuardApp
 
         setContent {
-            val themeModeStr by app.settingsRepository.themeMode.collectAsState(initial = "SYSTEM")
-            val systemDark = isSystemInDarkTheme()
-            val darkTheme = when (themeModeStr) {
-                "LIGHT" -> false
-                "DARK" -> true
-                else -> systemDark
-            }
+            val themeId by app.settingsRepository.themeMode.collectAsState(initial = THEME_DEFAUT)
             var stage by remember { mutableStateOf(ProtectionStage.CONSENT) }
             var lastServiceState by remember { mutableStateOf(CallProtectionState()) }
             val serviceState by CallProtectionService.state.collectAsState()
 
-            FishGuardTheme(darkTheme = darkTheme) {
+            FishGuardTheme(themeId = themeId) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     when (stage) {
                         ProtectionStage.CONSENT -> CallConsentScreen(
