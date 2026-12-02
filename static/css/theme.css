@@ -69,7 +69,7 @@ h1{font-weight:700 !important}
 /* ---------- Fonds decoratifs retires ---------- */
 /* Les poissons et l'hamecon restent (signature FishGuard), en retrait. */
 .bg-gradient, .bg-noise, .glow{display:none !important}
-#oceanBg{display:block !important; position:fixed !important; inset:0; z-index:-1 !important; pointer-events:none}
+#oceanBg{display:block !important; position:fixed !important; inset:0; z-index:-1 !important; pointer-events:none; filter:none !important; opacity:1 !important}
 body::before, body::after{content:none !important}
 
 /* ---------- Surfaces : plates, une seule epaisseur de bord ---------- */
@@ -318,7 +318,6 @@ html[data-palette="glacier"], .fg-apercu[data-palette="glacier"]{
   --accent:#1590B8; --on-accent:#FFFFFF; --accent-2:#0B7FA6;
   --poisson:#2BB3D9; --hamecon:#0B5F7E;
 }
-.fg-apercu[data-palette="glacier"]{background:url("/static/img/fond-glacier.svg") center bottom / cover, #E8F3F9}
 html[data-palette="clair"], .fg-apercu[data-palette="clair"]{
   --bg:#FAF8FB; --bg-deep:#FAF8FB; --surface:#FFFFFF; --surface-2:#F3EFF5;
   --panel:#FFFFFF; --panel-2:#F3EFF5; --line:#E4DDE9; --line-2:#CFC4D8;
@@ -426,8 +425,7 @@ html[data-palette="melange"], .fg-apercu[data-palette="melange"]{
   --f-body:'Andika',system-ui,sans-serif; --f-display:'Rammetto One',system-ui,sans-serif;
 }
 /* ---------- Glacier (clair par defaut) : ville de glace en fond, cartes givrees ---------- */
-html[data-palette="glacier"]{
-  background:url("/static/img/fond-glacier.svg") center bottom / cover no-repeat fixed, linear-gradient(#F5FAFD, #DCEDF5) !important}
+html[data-palette="glacier"]{--eau-haut:#F2FAFD; --eau-bas:#8FCBE0}
 html[data-palette="glacier"] .sidebar{background:rgba(255,255,255,.72) !important; backdrop-filter:blur(14px) !important; -webkit-backdrop-filter:blur(14px) !important}
 html[data-palette="glacier"] :is(.panel, .card, .analytics-panel, .settings-card, .rep-card, .ck-card, .compose, .result,
   .question-card, .score-panel, .st-panel, .auth-card, .login-card, .box, .stat-card, .lp-demo, .st-tabs, .st-hero){
