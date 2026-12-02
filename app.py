@@ -175,6 +175,9 @@ def _open_session(user_row):
     session["user_email"] = user_row["email"]
     session["user_name"] = user_row["display_name"] or user_row["email"].split("@")[0]
     session["sv"] = user_row["session_version"] or 0
+    theme = user_row.get("theme")
+    if theme in THEMES:
+        session["theme"] = theme
 
 
 def _revoke_sessions(conn, user_id):
@@ -629,6 +632,10 @@ def init_db():
         # autrement, puisqu'il est stocke chez le client).
         if "session_version" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+
+        # Theme choisi dans Reglages > Theme (vide = clair, le defaut).
+        if "theme" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN theme TEXT")
 
         # Migration douce : ajoute la colonne user_id si la base existait deja
         # sans elle (installations anterieures a l'authentification).
@@ -1296,6 +1303,34 @@ def _render_settings(error=None, status=200, mailbox_override=False, **extra):
     if extra.get("new_key"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+# Themes proposes dans Reglages > Theme (meme liste que templates/_theme.html).
+THEMES = {
+    "auto", "clair", "vert-togo", "cobalt",
+    "aubergine", "bleu-nuit", "charbon", "graphite", "lagune", "petrole",
+    "terre", "framboise", "rose-poudre", "bois-de-rose",
+    "ardoise", "lisiere", "panneau", "melange",
+}
+
+
+@app.route("/settings/theme", methods=["POST"])
+@login_required
+def settings_theme():
+    """Garde le theme choisi sur le compte, pour le retrouver sur un autre appareil."""
+    data = request.get_json(silent=True) or {}
+    theme = data.get("theme") or request.form.get("theme")
+    if theme not in THEMES:
+        return jsonify({"error": "theme inconnu"}), 400
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            conn.execute("UPDATE users SET theme = ? WHERE id = ?", (theme, session["user_id"]))
+            conn.commit()
+        finally:
+            conn.close()
+    session["theme"] = theme
+    return jsonify({"theme": theme})
 
 
 @app.route("/settings")

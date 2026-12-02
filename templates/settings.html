@@ -7,16 +7,6 @@
 <link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
-<script>
-  // Applique le theme AVANT le premier rendu, pour eviter un flash de la
-  // mauvaise couleur au chargement. Ordre de priorite : choix explicite
-  // deja enregistre > preference systeme > sombre par defaut.
-  (function(){
-    var saved = localStorage.getItem('fishguard-theme');
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
 <style>
   :root{
     /* Palette "carnet de bord maritime" : eau profonde + laiton d'hameçon,
@@ -708,6 +698,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
           Mes données
         </button>
+        <button type="button" role="tab" class="st-tab" id="tab-theme" aria-controls="panel-theme" data-tab="theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>
+          Thème
+        </button>
       </div>
 
       {# ===== Onglet 1 : Compte & securite ===== #}
@@ -934,11 +928,71 @@
           </div>
         </div>
       </div>
+
+      {# ===== Onglet 4 : Theme (liste et application dans _theme.html) ===== #}
+      <div class="st-panel" role="tabpanel" id="panel-theme" aria-labelledby="tab-theme" hidden>
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-icon tone-accent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h2>Thème</h2>
+          </div>
+          <div class="desc">Le thème change tout de suite et reste enregistré sur votre compte : vous le retrouvez sur vos autres appareils.
+            Le bouton lune / soleil en haut des pages passe du dernier thème clair au dernier thème sombre choisis.</div>
+          <div id="fgThemes" role="radiogroup" aria-label="Thème"></div>
+        </div>
+      </div>
     </div>
 
     <footer>FishGuard — on ne mord plus à l'hameçon<br><span style="font-size:12px;"><a href="/conditions" style="color:inherit;">Conditions</a> · <a href="/confidentialite" style="color:inherit;">Confidentialité</a> · <a href="/mentions-legales" style="color:inherit;">Mentions légales</a></span></footer>
   </div><!-- /content-area -->
 </div><!-- /app-shell -->
+
+<script>
+/* =========================================================
+   Reglages > Theme : une vignette par theme, appliquee au clic.
+   ========================================================= */
+(function(){
+  const box = document.getElementById('fgThemes');
+  if(!box || !window.fgTheme) return;
+  const GROUPES = [
+    ['auto', ''],
+    ['clairs', 'Clairs'],
+    ['sombres', 'Sombres'],
+    ['styles', 'Styles essayés pour la nouvelle identité (couleurs et polices)']
+  ];
+  const apercu = (id, menu) => '<div class="fg-apercu" data-palette="' + id + '">' +
+    (menu ? '<div class="a-menu"><i></i><i></i><i></i></div>' : '') +
+    '<div class="a-corps"><span class="a-titre">Aa</span><span class="a-carte"><b></b><s></s></span></div></div>';
+  let html = '';
+  GROUPES.forEach(([g, titre]) => {
+    const items = fgTheme.liste.filter(t => t.groupe === g);
+    if(titre) html += '<div class="fg-themes-groupe">' + titre + '</div>';
+    html += '<div class="fg-themes">';
+    items.forEach(t => {
+      const vue = t.id === 'auto'
+        ? '<div class="fg-split">' + apercu('clair', false) + apercu('aubergine', false) + '</div>'
+        : apercu(t.id, true);
+      html += '<button type="button" role="radio" class="fg-theme' + (t.id === 'auto' ? ' fg-auto' : '') +
+        '" data-id="' + t.id + '" aria-checked="false">' + vue +
+        '<span class="fg-theme-nom">' + t.nom + (t.note ? ' <small>' + t.note + '</small>' : '') + '</span></button>';
+      if(t.polices) fgTheme.polices(t);
+    });
+    html += '</div>';
+  });
+  box.innerHTML = html;
+  const marquer = () => box.querySelectorAll('.fg-theme').forEach(b =>
+    b.setAttribute('aria-checked', b.dataset.id === fgTheme.actuel() ? 'true' : 'false'));
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.fg-theme');
+    if(!b) return;
+    fgTheme.choisir(b.dataset.id);
+    marquer();
+  });
+  marquer();
+})();
+</script>
 
 <script>
 /* =========================================================
@@ -962,10 +1016,8 @@
 })();
 
 function toggleTheme(){
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('fishguard-theme', next);
+  // Lune/soleil : dernier theme sombre ou clair choisi (voir _theme.html).
+  if(window.fgTheme) window.fgTheme.basculer();
 }
 (function(){
   const sidebar = document.getElementById('sidebar');
