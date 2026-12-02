@@ -10,7 +10,8 @@
 (function(){
   var THEMES = [
     {id:'auto', nom:'Automatique', groupe:'auto', note:"Suit l'appareil"},
-    {id:'clair', nom:'Clair', mode:'light', groupe:'clairs', note:'Par défaut'},
+    {id:'glacier', nom:'Glacier', mode:'light', groupe:'clairs', note:'Par défaut'},
+    {id:'clair', nom:'Clair', mode:'light', groupe:'clairs'},
     {id:'vert-togo', nom:'Vert Togo', mode:'light', groupe:'clairs'},
     {id:'cobalt', nom:'Cobalt', mode:'light', groupe:'clairs'},
     {id:'aubergine', nom:'Aubergine', mode:'dark', groupe:'sombres'},
@@ -30,8 +31,8 @@
   ];
   var PAR_ID = {};
   THEMES.forEach(function(t){ PAR_ID[t.id] = t; });
-  var ANCIENS = {light:'clair', dark:'aubergine'};
-  var DEFAUT = 'clair';
+  var ANCIENS = {light:'glacier', dark:'aubergine'};
+  var DEFAUT = 'glacier';
   var root = document.documentElement;
   var sombre = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -58,7 +59,7 @@
   // "auto" devient Clair ou Aubergine selon le reglage de l'appareil.
   function resoudre(id){
     if(id !== 'auto') return PAR_ID[id];
-    return PAR_ID[sombre && sombre.matches ? 'aubergine' : 'clair'];
+    return PAR_ID[sombre && sombre.matches ? 'aubergine' : 'glacier'];
   }
 
   function appliquer(id){
@@ -98,9 +99,17 @@
     basculer: function(){
       var clair = root.getAttribute('data-theme') === 'light';
       this.choisir(clair ? (valide(lire('fishguard-theme-sombre')) || 'aubergine')
-                         : (valide(lire('fishguard-theme-clair')) || 'clair'));
+                         : (valide(lire('fishguard-theme-clair')) || 'glacier'));
     },
-    polices: polices
+    polices: polices,
+    // Couleurs des poissons du fond, tirees du theme affiche.
+    poissons: function(){
+      var cs = getComputedStyle(root), v = function(n){ return cs.getPropertyValue(n).trim(); };
+      return root.getAttribute('data-theme') === 'light'
+        ? [v('--accent-2'), v('--safe'), v('--poisson'), v('--accent-2')]
+        : ['#4FE0C2', '#7FE9D4', v('--accent-2'), v('--poisson')];
+    },
+    hamecon: function(){ return getComputedStyle(root).getPropertyValue('--hamecon').trim() || '#F2B632'; }
   };
 
   appliquer(choix);
@@ -111,5 +120,5 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=10">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=11">
 <script src="{{ url_for('static', filename='js/motion.js') }}?v=1" defer></script>

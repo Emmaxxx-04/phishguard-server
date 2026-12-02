@@ -14,11 +14,18 @@ import androidx.compose.ui.graphics.Color
  */
 data class FgTheme(val id: String, val nom: String, val colors: FgColors, val note: String? = null)
 
-const val THEME_DEFAUT = "clair"
+const val THEME_DEFAUT = "glacier"
 const val THEME_AUTO = "auto"
 
 val FG_THEMES: List<FgTheme> = listOf(
-    FgTheme("clair", "Clair", LightColors, note = "Par défaut"),
+    // Glacier : clair bleuté et accent cyan, inspiré de la capture d'Emmanuel (2026-12-02).
+    FgTheme("glacier", "Glacier", note = "Par défaut", colors = LightColors.copy(
+        bg = Color(0xFFE8F3F9), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEEF6FA),
+        line = Color(0xFFD2E5EF), line2 = Color(0xFFB4D3E2),
+        text = Color(0xFF0B2233), muted = Color(0xFF3E5A6C), mutedDim = Color(0xFF6A8798),
+        accent = Color(0xFF1590B8), onAccent = Color(0xFFFFFFFF), accent2 = Color(0xFF0B7FA6)
+    )),
+    FgTheme("clair", "Clair", LightColors),
     FgTheme("vert-togo", "Vert Togo", LightColors.copy(
         bg = Color(0xFFF6F7F4), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEFF0EC),
         line = Color(0xFFDCE1D8), line2 = Color(0xFFC7CEC3),
@@ -101,7 +108,7 @@ fun normaliserTheme(id: String?): String = when (id) {
 /** Couleurs à afficher : « auto » suit le téléphone (Clair ou Aubergine). */
 fun couleursDuTheme(id: String?, systemeSombre: Boolean): FgColors =
     when (val n = normaliserTheme(id)) {
-        THEME_AUTO -> if (systemeSombre) DarkColors else LightColors
+        THEME_AUTO -> if (systemeSombre) DarkColors else PAR_ID.getValue(THEME_DEFAUT).colors
         else -> PAR_ID.getValue(n).colors
     }
 

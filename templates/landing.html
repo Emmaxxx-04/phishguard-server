@@ -161,6 +161,7 @@
 {% include "_theme.html" %}
 </head>
 <body>
+<canvas id="oceanBg" aria-hidden="true" style="filter:blur(2.2px)"></canvas>
 
 <header class="lp-top">
   <div class="lp">
@@ -332,5 +333,6 @@
   tabs.forEach(function(t){ t.addEventListener('click', function(){ show(+t.dataset.i); }); });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/ocean.js') }}?v=2"></script>
 </body>
 </html>

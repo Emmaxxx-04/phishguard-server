@@ -81,7 +81,7 @@ class ScreenshotTest {
     )
 
     /** Clair par défaut depuis 0.2.1, comme l'appli. */
-    private fun shot(name: String, theme: String = "clair", content: @Composable () -> Unit) {
+    private fun shot(name: String, theme: String = "glacier", content: @Composable () -> Unit) {
         compose.setContent {
             FishGuardTheme(themeId = theme) {
                 Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) { content() } }
@@ -181,12 +181,13 @@ class ScreenshotTest {
         ReportScreen(ReportState(type = "numero", value = "+228 93 07 61 20", category = "faux_transfert"), {}, {}, {}, {}, {}, {})
     }
 
-    @Test fun theme() = shot("14-theme") { ThemeScreen("clair", {}, {}) }
+    @Test fun theme() = shot("14-theme") { ThemeScreen("glacier", {}, {}) }
 
     @Test fun themeLagune() = shot("15-theme-lagune", theme = "lagune") { ThemeScreen("lagune", {}, {}) }
 
     /** L'accueil dans chacun des thèmes (t-<id>.png), pour les comparer. Un test par
      *  thème : setContent ne peut être appelé qu'une fois par test. */
+    @Test fun accueilGlacier() = shot("t-glacier", theme = "glacier") { HomeWithBar(home) }
     @Test fun accueilClair() = shot("t-clair", theme = "clair") { HomeWithBar(home) }
     @Test fun accueilVertTogo() = shot("t-vert-togo", theme = "vert-togo") { HomeWithBar(home) }
     @Test fun accueilCobalt() = shot("t-cobalt", theme = "cobalt") { HomeWithBar(home) }

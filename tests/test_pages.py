@@ -10,7 +10,8 @@ def test_visiteur_voit_la_vitrine(client):
         assert nom in page
     assert "25 000 FCFA / mois" in page
     assert "/static/css/theme.css" in page
-    assert "/static/js/ocean.js" not in page
+    # Les poissons sont revenus en fond (demande du 2026-12-02).
+    assert "/static/js/ocean.js" in page
 
 
 def test_utilisateur_connecte_voit_le_tableau_de_bord(client, user):

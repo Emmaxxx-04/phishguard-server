@@ -508,11 +508,12 @@ function toggleTheme(){
 
   function isLight(){ return document.documentElement.getAttribute('data-theme') === 'light'; }
   function fishColors(){
+    if(window.fgTheme && fgTheme.poissons) return fgTheme.poissons();
     return isLight()
       ? ['#5B2E7A', '#127A63', '#6B2E8C', '#1E8A6A']
       : ['#4FE0C2', '#7FE9D4', '#E3C9F2', '#C9A0E0'];
   }
-  function hookColor(){ return isLight() ? '#B5650D' : '#FFC53D'; }
+  function hookColor(){ if(window.fgTheme && fgTheme.hamecon) return fgTheme.hamecon(); return isLight() ? '#B5650D' : '#FFC53D'; }
 
   const FISH_COUNT = window.innerWidth < 720 ? 5 : 9;
 
