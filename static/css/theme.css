@@ -418,8 +418,9 @@ html[data-palette] .welcome-title, html[data-palette] .sidebar-brand-text{font-f
 /* ---------- Selecteur de theme (Reglages) ---------- */
 .fg-themes-groupe{margin:22px 0 10px; font-size:13px; font-weight:600; color:var(--muted)}
 .fg-themes-groupe:first-child{margin-top:4px}
-.fg-themes{display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:12px}
-.fg-theme{display:block; width:100%; margin:0; padding:0 !important; text-align:left; cursor:pointer;
+.fg-themes{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px}
+@media(max-width:560px){ .fg-themes{grid-template-columns:1fr 1fr; gap:10px} .fg-apercu{height:72px} .fg-theme-nom{flex-direction:column; gap:2px} }
+.fg-theme{display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; width:100%; margin:0 !important; padding:0 !important; transform:none !important; text-align:left; cursor:pointer;
   background:var(--surface) !important; border:1px solid var(--line) !important; color:var(--text) !important;
   border-radius:var(--radius) !important; overflow:hidden}
 .fg-theme:hover{border-color:var(--line-2) !important; filter:none !important}
