@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.fishguard.mobile.ui.components.*
 import com.fishguard.mobile.ui.theme.FishGuardTheme
+import com.fishguard.mobile.ui.theme.THEME_DEFAUT
+import com.fishguard.mobile.ui.theme.nomDuTheme
 
 data class AccountState(
     val loggedIn: Boolean = false,
@@ -26,7 +28,7 @@ data class AccountState(
     val notificationAccess: Boolean = true,
     val callsRole: Boolean = false,
     val detectionMode: String = "BACKEND_PREFERRED",
-    val themeMode: String = "SYSTEM",
+    val themeMode: String = THEME_DEFAUT,
     val sensitivity: String = "NORMAL",
     val historyCount: Int = 0,
     val version: String = ""
@@ -41,7 +43,7 @@ fun AccountScreen(
     onNotifications: (Boolean) -> Unit,
     onCalls: () -> Unit,
     onDetectionMode: (String) -> Unit,
-    onTheme: (String) -> Unit,
+    onTheme: () -> Unit,
     onSensitivity: (String) -> Unit,
     onLearn: () -> Unit,
     onAdvanced: () -> Unit,
@@ -102,13 +104,13 @@ fun AccountScreen(
         Text("Sensibilité", style = MaterialTheme.typography.bodyMedium, color = c.text)
         Segmented(
             listOf("LOW" to "Basse", "NORMAL" to "Normale", "HIGH" to "Élevée"),
-            state.sensitivity, onSensitivity, Modifier.padding(top = 6.dp, bottom = 14.dp)
+            state.sensitivity, onSensitivity, Modifier.padding(top = 6.dp)
         )
-        Text("Thème", style = MaterialTheme.typography.bodyMedium, color = c.text)
-        Segmented(
-            listOf("SYSTEM" to "Téléphone", "DARK" to "Sombre", "LIGHT" to "Clair"),
-            state.themeMode, onTheme, Modifier.padding(top = 6.dp)
-        )
+
+        SectionLabel("Affichage")
+        FlatList {
+            ListRow("Thème", nomDuTheme(state.themeMode), onClick = onTheme) { Chevron() }
+        }
 
         SectionLabel("Plus")
         FlatList {

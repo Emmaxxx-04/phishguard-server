@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fishguard.mobile.net.DEFAULT_SERVER_URL
+import com.fishguard.mobile.ui.theme.normaliserTheme
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "fishguard_settings")
@@ -20,7 +21,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_MONITOR_SMS = booleanPreferencesKey("monitor_sms")
         val KEY_MONITOR_OTHER_NOTIFS = booleanPreferencesKey("monitor_other_notifs")
         val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
-        val KEY_THEME_MODE = stringPreferencesKey("theme_mode") // "SYSTEM" | "LIGHT" | "DARK"
+        val KEY_THEME_MODE = stringPreferencesKey("theme_mode") // id de FG_THEMES ou "auto" (0.2.0 : SYSTEM / LIGHT / DARK)
         val KEY_SENSITIVITY = stringPreferencesKey("sensitivity") // "LOW" | "NORMAL" | "HIGH"
         val KEY_BACKEND_API_KEY = stringPreferencesKey("backend_api_key")
         val KEY_CALL_ASSISTANT_ENABLED = booleanPreferencesKey("call_assistant_enabled")
@@ -68,7 +69,8 @@ class SettingsRepository(private val context: Context) {
     val onboardingDone = data.map { it[KEY_ONBOARDING_DONE] ?: false }
     suspend fun setOnboardingDone(done: Boolean) = context.dataStore.edit { it[KEY_ONBOARDING_DONE] = done }
 
-    val themeMode = data.map { it[KEY_THEME_MODE] ?: "SYSTEM" }
+    /** Thème choisi (Compte > Thème). Clair par défaut ; anciennes valeurs converties. */
+    val themeMode = data.map { normaliserTheme(it[KEY_THEME_MODE]) }
     suspend fun setThemeMode(mode: String) = context.dataStore.edit { it[KEY_THEME_MODE] = mode }
 
     val sensitivity = data.map { it[KEY_SENSITIVITY] ?: "NORMAL" }
