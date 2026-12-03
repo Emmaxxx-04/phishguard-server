@@ -196,13 +196,17 @@
     }
 
     // ----------------------------------------------------------------- hamecon
-    // La ligne est une vraie corde (integration de Verlet) : lancee de biais,
-    // elle entre dans l'eau, l'hamecon plombe coule en arc en tirant la ligne
-    // derriere lui, le courant la fait onduler et elle reste molle jusqu'a la
-    // touche. Au ferrage on la ramene : elle se tend, puis remonte le poisson.
-    var NOEUDS = 26;
-    var ham = {etat: 'attente', minuteur: rnd(3, 6), x: 0, y: -40, cible: null, lutte: 0, balance: 0,
-               corde: [], seg: 10, ax: 0, sens: 1, rond: []};
+    // L'hamecon plombe est un objet physique : il arrive du lancer avec de
+    // l'elan, entre dans l'eau, est freine par la trainee et coule a vitesse
+    // limite jusqu'a sa profondeur, ou il ralentit en douceur. La ligne relie le
+    // point d'entree a l'hamecon par une courbe dont la forme ne depend que de
+    // grandeurs qui varient en continu (mou, courant, mouvement du plomb) : elle
+    // traine derriere le plomb pendant qu'il coule, garde un ventre souple tant
+    // qu'elle est molle, et se tend progressivement a la touche.
+    var ham = {etat: 'attente', minuteur: rnd(3, 6), x: 0, y: -40, vx: 0, vy: 0, ex: 0, sens: 1,
+               mou: 0, cible: null, lutte: 0, rond: [], prof: 0, vit: 0, entree: false, bx: 0, by: 0};
+
+    function lisse(v, cible, vitesse, dt){ return v + (cible - v) * (1 - Math.exp(-vitesse * dt)); }
 
     function choisirCible(){
       var ok = poissons.filter(function(f){ return !f.pris && f.z > .6 && f.x > W * .2 && f.x < W * .8; });
@@ -214,52 +218,32 @@
       h.cible = c; c.attire = true;
       h.sens = Math.random() < .5 ? 1 : -1;
       h.prof = clamp(c.y + rnd(-30, 30), H * .22, H * .68);
-      // point d'entree dans l'eau, en amont de la cible : l'hamecon y arrivera en arc
-      h.ax = clamp(c.x - h.sens * rnd(140, 220), 40, W - 40);
-      var longueur = h.prof * 1.25 + 160;               // du mou : la ligne ne sera pas tendue
-      h.seg = longueur / (NOEUDS - 1);
-      h.corde = [];
-      for(var i = 0; i < NOEUDS; i++){
-        // la ligne arrive d'en haut, de biais, comme apres un lancer
-        var k = i / (NOEUDS - 1);
-        var x = h.ax - h.sens * (1 - k) * 60, y = -60 + k * 50;
-        h.corde.push({x: x, y: y, px: x - h.sens * 3, py: y - 2});
-      }
-      var bout = h.corde[NOEUDS - 1];
-      bout.px = bout.x - h.sens * 4.2; bout.py = bout.y - 1.2;   // elan horizontal du lancer
+      var entree = clamp(c.x - h.sens * rnd(110, 170), 40, W - 40);
+      // le plomb arrive d'au-dessus de l'eau, en fin de trajectoire de lancer
+      h.vx = h.sens * rnd(170, 210); h.vy = 150;
+      h.x = entree - h.vx * .3; h.y = -h.vy * .3 - 300 * .09 / 2 - 10;
+      h.ex = entree; h.mou = 0; h.vit = 0;
       h.etat = 'lancer'; h.minuteur = 0; h.entree = false;
     }
 
-    function majCorde(dt, tirer){
-      var h = ham, n = h.corde, f = dt * 60;
-      var amort = Math.pow(h.etat === 'lancer' ? .985 : .95, f);
-      var courant = Math.sin(t * .35) * .05 + .03;
-      for(var i = 1; i < n.length; i++){
-        var p = n[i], dernier = i === n.length - 1;
-        var sous = p.y > 0;
-        var vx = (p.x - p.px) * (sous ? amort : .995), vy = (p.y - p.py) * (sous ? amort : .995);
-        p.px = p.x; p.py = p.y;
-        var g = sous ? (dernier ? .085 : .02) : .25;            // la ligne flotte presque, le plomb coule
-        if(dernier && h.etat !== 'lancer' && p.y >= h.prof) g = 0;
-        p.x += vx + (sous ? courant * (i / n.length) : 0) * f;
-        p.y += vy + g * f * f * .5;
-      }
-      // point d'entree : glisse un peu avec le courant
-      n[0].x = h.ax + Math.sin(t * .4) * 6; n[0].y = -4;
-      for(var it = 0; it < 14; it++){
-        for(var j = 0; j < n.length - 1; j++){
-          var a = n[j], b = n[j + 1];
-          var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .001;
-          if(d <= h.seg) continue;                              // une corde ne pousse pas : elle reste molle
-          var diff = (d - h.seg) / d;
-          var wa = j === 0 ? 0 : (j + 1 === n.length - 1 ? .8 : .5);
-          var wb = j === 0 ? 1 : (j + 1 === n.length - 1 ? .2 : .5);
-          a.x += dx * diff * wa; a.y += dy * diff * wa;
-          b.x -= dx * diff * wb; b.y -= dy * diff * wb;
-        }
-      }
-      var fin = n[n.length - 1];
-      h.x = fin.x; h.y = fin.y;
+    // Points de controle de la ligne sous l'eau (courbe de Bezier cubique).
+    function ligne(){
+      var h = ham, ex = h.ex, ey = 0, px = h.x, py = h.y;
+      var dx = ex - px, dy = ey - py, L = Math.hypot(dx, dy) || 1;
+      var ux = dx / L, uy = dy / L;                                  // de l'hamecon vers la surface
+      // la ligne part a l'arriere du plomb quand il bouge vite
+      var v = Math.hypot(h.vx, h.vy), w = clamp(v / 160, 0, .75);
+      var tx = ux * (1 - w) - (v ? h.vx / v : 0) * w, ty = uy * (1 - w) - (v ? h.vy / v : 0) * w;
+      var tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      // ventre : le mou, pousse par le courant qui va et vient lentement
+      var ventre = h.mou * (.85 + .25 * Math.sin(t * .33)) + 6 * Math.sin(t * .21);
+      var k = L * .33;
+      return {
+        x0: ex, y0: ey,
+        x1: ex + ventre * .55, y1: ey + k + h.mou * .35,
+        x2: px + tx * k + ventre, y2: py + ty * k,
+        x3: px, y3: py
+      };
     }
 
     function majHamecon(dt){
@@ -273,54 +257,79 @@
         }
         return;
       }
-      majCorde(dt);
-      if(!h.entree && h.y > 0){                                 // eclaboussure a l'entree
+      var sous = h.y > 0;
+      if(h.etat === 'lancer' || h.etat === 'appat'){
+        if(!sous){
+          h.vy += 300 * dt;                                          // vol dans l'air
+        } else {
+          // trainee de l'eau : l'elan horizontal s'eteint, le plomb coule a vitesse limite
+          // et ralentit en approchant de sa profondeur (la ligne arrete de filer)
+          var cibleY = h.prof + (h.etat === 'appat' ? Math.sin(t * .8) * 3 : 0);
+          var vyT = clamp((cibleY - h.y) * 1.1, -25, 75);
+          h.vy = lisse(h.vy, vyT, h.etat === 'appat' ? 2 : 4.5, dt);
+          h.vx = lisse(h.vx, Math.sin(t * .45) * 5, 1.6, dt);
+          // la ligne filee forme un ventre qui grandit pendant la descente
+          h.mou = lisse(h.mou, clamp(h.prof * .3, 30, 120), .9, dt);
+        }
+        h.x += h.vx * dt; h.y += h.vy * dt;
+        if(h.etat === 'lancer' && sous && Math.abs(h.y - h.prof) < 8 && Math.abs(h.vy) < 12){
+          h.etat = 'appat'; h.minuteur = 10;
+        }
+      }
+      // le point d'entree glisse lentement vers l'aplomb de l'hamecon
+      if(sous) h.ex = lisse(h.ex, h.x - h.sens * 30, .12, dt);
+
+      if(!h.entree && sous){                                         // eclaboussure a l'entree
         h.entree = true;
         h.rond.push({x: h.x, r: 4, a: .7});
         for(var e = 0; e < 14; e++) bulles.push({x: h.x + rnd(-10, 10), y: rnd(4, 30), r: rnd(1, 3.5), v: rnd(20, 60), ph: rnd(0, 6.28)});
       }
-      var fin = h.corde[NOEUDS - 1];
-      if(h.etat === 'lancer'){
-        if(h.y >= h.prof){ fin.py = fin.y; fin.y = h.prof; h.etat = 'appat'; h.minuteur = 10; }
-      } else if(h.etat === 'appat'){
-        // l'appat se balance doucement au bout de la ligne
-        fin.x += Math.sin(t * 1.3) * .15; fin.y = h.prof + Math.sin(t * 1.9) * 2;
+
+      if(h.etat === 'appat'){
         h.minuteur -= dt;
         var f = h.cible;
         if(!f || h.minuteur <= 0){ if(f) f.attire = false; h.cible = null; h.etat = 'remonte'; return; }
         if(Math.hypot(h.x - f.x, h.y + 10 - f.y) < f.len * .55){
-          f.pris = true; f.attire = false; h.etat = 'lutte'; h.lutte = 1.8;
+          f.pris = true; f.attire = false; h.etat = 'lutte'; h.lutte = 2;
+          h.bx = h.x; h.by = h.y;
           for(var i = 0; i < 10; i++) bulles.push({x: h.x + rnd(-8, 8), y: h.y + rnd(-6, 6), r: rnd(1, 3.2), v: rnd(40, 90), ph: rnd(0, 6.28)});
         }
       } else if(h.etat === 'lutte'){
-        // le poisson tire dans tous les sens pendant qu'on ferre : la ligne se tend
+        // ferrage : le mou est repris, le poisson tire par a-coups souples
         h.lutte -= dt;
-        fin.x += Math.sin(t * 13) * 2.2 + rnd(-1, 1);
-        fin.y += Math.cos(t * 9) * 1.4 + .3;
-        h.seg = Math.max(h.seg - dt * 6, Math.hypot(fin.x - h.ax, fin.y) / (NOEUDS - 1) * .98);
-        if(h.lutte <= 0) h.etat = 'remonte';
+        h.mou = lisse(h.mou, 0, 2.5, dt);
+        var gx = h.bx + Math.sin(t * 2.1) * 16 + Math.sin(t * 3.4) * 7;
+        var gy = h.by + Math.sin(t * 2.7) * 7 + 6;
+        var ax = (gx - h.x) * 40 - h.vx * 9, ay = (gy - h.y) * 40 - h.vy * 9;
+        h.vx += ax * dt; h.vy += ay * dt;
+        h.x += h.vx * dt; h.y += h.vy * dt;
+        if(h.lutte <= 0){ h.etat = 'remonte'; h.vit = 0; }
       } else if(h.etat === 'remonte'){
-        // on mouline : la ligne raccourcit de plus en plus vite
-        h.vit = (h.vit || 0) + dt * 2.2;
-        h.seg = Math.max(.6, h.seg - h.vit * dt * 6);
-        if(h.cible && h.cible.pris) fin.x += Math.sin(t * 15) * 1.2;
-        if(h.y < -60 || h.seg <= .6){
+        // on mouline : l'hamecon remonte le long de la ligne tendue, de plus en plus vite
+        h.mou = lisse(h.mou, 0, 3, dt);
+        h.vit = Math.min(h.vit + 260 * dt, 420);
+        var rx = h.ex - h.x, ry = -80 - h.y, rl = Math.hypot(rx, ry) || 1;
+        var lutteX = (h.cible && h.cible.pris) ? Math.sin(t * 4.2) * 30 : 0;
+        h.vx = lisse(h.vx, rx / rl * h.vit + lutteX, 5, dt);
+        h.vy = lisse(h.vy, ry / rl * h.vit, 5, dt);
+        h.x += h.vx * dt; h.y += h.vy * dt;
+        if(h.y < -50){
           if(h.cible){
             poissons.splice(poissons.indexOf(h.cible), 1);
             setTimeout(function(){ poissons.push(poisson(true)); }, rnd(1500, 4000));
           }
-          h.cible = null; h.vit = 0; h.etat = 'attente'; h.minuteur = rnd(7, 13); h.corde = [];
+          h.cible = null; h.vit = 0; h.etat = 'attente'; h.minuteur = rnd(7, 13);
           return;
         }
       }
       // le poisson ferre suit l'hamecon, tete vers le haut, et se debat
       if(h.cible && h.cible.pris){
-        var p = h.cible, vif = h.etat === 'lutte' ? 1 : .55;
-        var avant = h.corde[NOEUDS - 2], dir = Math.atan2(fin.y - avant.y, fin.x - avant.x);
-        p.a = dir + Math.PI + Math.sin(t * 17) * .5 * vif + Math.sin(t * 5.3) * .2;
+        var p = h.cible, vif = h.etat === 'lutte' ? 1 : .55, l = ligne();
+        var dir = Math.atan2(h.y - l.y2, h.x - l.x2);
+        p.a = dir + Math.PI + Math.sin(t * 11) * .35 * vif + Math.sin(t * 4.3) * .15;
         p.a = Math.atan2(Math.sin(p.a), Math.cos(p.a));
         p.a = -Math.PI / 2 + (p.a + Math.PI / 2) * .35;           // surtout tete vers le haut
-        p.ph += dt * 26 * vif;
+        p.ph += dt * 22 * vif;
         p.x = h.x - Math.cos(p.a) * p.len * .5;
         p.y = h.y + 8 - Math.sin(p.a) * p.len * .5;
         if(Math.random() < dt * 6) bulles.push({x: p.x + rnd(-6, 6), y: p.y, r: rnd(1, 2.6), v: rnd(30, 70), ph: rnd(0, 6.28)});
@@ -336,27 +345,28 @@
         ctx.strokeStyle = rgba(C.lumiere, o.a); ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(o.x, 2, o.r, o.r * .25, 0, 0, 6.283); ctx.stroke();
       }
-      if(h.etat === 'attente' || !h.corde.length) return;
-      var n = h.corde;
-      // la ligne, lissee entre les noeuds ; au-dessus de l'eau elle repart vers la canne
+      if(h.etat === 'attente') return;
       ctx.strokeStyle = C.clair ? 'rgba(30,50,60,.6)' : 'rgba(220,235,240,.5)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(n[0].x - h.sens * 90, -80);
-      ctx.lineTo(n[0].x, n[0].y);
-      for(var i = 1; i < n.length - 1; i++){
-        var mx = (n[i].x + n[i + 1].x) / 2, my = (n[i].y + n[i + 1].y) / 2;
-        ctx.quadraticCurveTo(n[i].x, n[i].y, mx, my);
+      var hx, hy;                                                    // point d'ou pend l'hamecon
+      if(h.y <= 0){
+        ctx.moveTo(h.x - h.sens * 120, -90); ctx.lineTo(h.x, h.y);
+        hx = h.x - h.sens * 120; hy = -90;
+      } else {
+        var l = ligne();
+        ctx.moveTo(l.x0 - h.sens * 90, -80);
+        ctx.lineTo(l.x0, l.y0);
+        ctx.bezierCurveTo(l.x1, l.y1, l.x2, l.y2, l.x3, l.y3);
+        hx = l.x2; hy = l.y2;
+        if(Math.random() < .015 && h.etat !== 'remonte') h.rond.push({x: l.x0, r: 3, a: .3});
       }
-      var fin = n[n.length - 1], avant = n[n.length - 2];
-      ctx.lineTo(fin.x, fin.y);
       ctx.stroke();
-      if(Math.random() < .02 && h.etat !== 'remonte') h.rond.push({x: n[0].x, r: 3, a: .35});
 
-      // plomb, hamecon et ver, orientes dans le sens de la ligne
-      var ang = Math.atan2(fin.y - avant.y, fin.x - avant.x) - Math.PI / 2;
+      // plomb, hamecon et ver, dans le prolongement de la ligne
+      var ang = Math.atan2(h.y - hy, h.x - hx) - Math.PI / 2;
       ctx.save();
-      ctx.translate(fin.x, fin.y);
+      ctx.translate(h.x, h.y);
       ctx.rotate(clamp(ang, -1.2, 1.2));
       ctx.fillStyle = C.clair ? '#5B6670' : '#9AA6AE';
       ctx.beginPath(); ctx.ellipse(0, -16, 3.2, 4.5, 0, 0, 6.283); ctx.fill();
