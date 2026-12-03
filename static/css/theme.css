@@ -30,6 +30,7 @@
   --f-body:'Oxanium',system-ui,-apple-system,'Segoe UI',sans-serif;
   --f-mono:'Oxanium',system-ui,-apple-system,'Segoe UI',sans-serif;
   --radius:8px; --radius-sm:6px;
+  --poisson:#C9A0E0; --hamecon:#FFC53D;
   color-scheme:dark;
 }
 [data-theme="light"]{
@@ -41,11 +42,14 @@
   --accent:#1E1426; --on-accent:#FFFFFF; --accent-2:#6B2E8C;
   --danger:#C7381F; --warn:#A86A00; --safe:#12805A;
   --danger-bg:#FCEDEA; --warn-bg:#FBF2E1; --safe-bg:#E6F5EF;
+  --poisson:#83778C; --hamecon:#B5650D;
   color-scheme:light;
 }
 
 /* ---------- Typographie ---------- */
-html, body{background:var(--bg) !important; color:var(--text)}
+html{background:var(--bg) !important; color:var(--text)}
+/* body transparent : les poissons (#oceanBg, z-index -1) passent devant le fond. */
+body{background:transparent !important; color:var(--text)}
 body, body *:not(code):not(kbd):not(pre):not(svg):not(svg *){font-family:var(--f-body) !important}
 body{font-size:15.5px; line-height:1.55; -webkit-font-smoothing:antialiased}
 h1, h2, h3, h4{letter-spacing:-.02em !important; text-wrap:balance}
@@ -63,7 +67,9 @@ h1{font-weight:700 !important}
 .block-label{font-size:13px !important; color:var(--muted) !important; font-weight:600 !important}
 
 /* ---------- Fonds decoratifs retires ---------- */
-#oceanBg, .bg-gradient, .bg-noise, .glow{display:none !important}
+/* Les poissons et l'hamecon restent (signature FishGuard), en retrait. */
+.bg-gradient, .bg-noise, .glow{display:none !important}
+#oceanBg{display:block !important; position:fixed !important; inset:0; z-index:-1 !important; pointer-events:none; filter:none !important; opacity:1 !important}
 body::before, body::after{content:none !important}
 
 /* ---------- Surfaces : plates, une seule epaisseur de bord ---------- */
@@ -305,6 +311,13 @@ label, .ck-kicker, .st-kicker, .kicker, th{letter-spacing:0 !important}
    Les etats (rouge, orange, vert) restent ceux du mode clair ou sombre.
    .fg-apercu reprend les memes jetons pour les vignettes du selecteur.
    ===================================================================== */
+html[data-palette="glacier"], .fg-apercu[data-palette="glacier"]{
+  --bg:#E8F3F9; --bg-deep:#E8F3F9; --surface:rgba(255,255,255,.80); --surface-2:#EEF6FA;
+  --panel:rgba(255,255,255,.80); --panel-2:#EEF6FA; --line:#D2E5EF; --line-2:#B4D3E2;
+  --text:#0B2233; --muted:#3E5A6C; --muted-dim:#6A8798;
+  --accent:#1590B8; --on-accent:#FFFFFF; --accent-2:#0B7FA6;
+  --poisson:#2BB3D9; --hamecon:#0B5F7E;
+}
 html[data-palette="clair"], .fg-apercu[data-palette="clair"]{
   --bg:#FAF8FB; --bg-deep:#FAF8FB; --surface:#FFFFFF; --surface-2:#F3EFF5;
   --panel:#FFFFFF; --panel-2:#F3EFF5; --line:#E4DDE9; --line-2:#CFC4D8;
@@ -411,6 +424,15 @@ html[data-palette="melange"], .fg-apercu[data-palette="melange"]{
   --accent:#F2B632; --on-accent:#1B1223; --accent-2:#D8C4EA;
   --f-body:'Andika',system-ui,sans-serif; --f-display:'Rammetto One',system-ui,sans-serif;
 }
+/* ---------- Glacier (clair par defaut) : ville de glace en fond, cartes givrees ---------- */
+html[data-palette="glacier"]{--eau-haut:#F2FAFD; --eau-bas:#8FCBE0}
+html[data-palette="glacier"] .sidebar{background:rgba(255,255,255,.72) !important; backdrop-filter:blur(14px) !important; -webkit-backdrop-filter:blur(14px) !important}
+html[data-palette="glacier"] :is(.panel, .card, .analytics-panel, .settings-card, .rep-card, .ck-card, .compose, .result,
+  .question-card, .score-panel, .st-panel, .auth-card, .login-card, .box, .stat-card, .lp-demo, .st-tabs, .st-hero){
+  backdrop-filter:blur(14px) saturate(1.15) !important; -webkit-backdrop-filter:blur(14px) saturate(1.15) !important;
+  box-shadow:0 10px 30px -18px rgba(11,95,126,.35) !important}
+html[data-palette="glacier"] h1 span, html[data-palette="glacier"] .lp-hero h1 span{color:var(--accent) !important}
+
 /* Styles avec leur propre police de titre (Ardoise, Lisiere, Panneau, Melange) */
 html[data-palette] h1, html[data-palette] h2, html[data-palette] h3,
 html[data-palette] .welcome-title, html[data-palette] .sidebar-brand-text{font-family:var(--f-display) !important}

@@ -10,7 +10,7 @@ def _login(client, user):
 
 def test_clair_par_defaut_sans_compte(client):
     html = client.get("/").get_data(as_text=True)
-    assert "var DEFAUT = 'clair';" in html
+    assert "var DEFAUT = 'glacier';" in html
     assert "fgTheme" in html
 
 

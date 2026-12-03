@@ -1307,7 +1307,7 @@ def _render_settings(error=None, status=200, mailbox_override=False, **extra):
 
 # Themes proposes dans Reglages > Theme (meme liste que templates/_theme.html).
 THEMES = {
-    "auto", "clair", "vert-togo", "cobalt",
+    "auto", "glacier", "clair", "vert-togo", "cobalt",
     "aubergine", "bleu-nuit", "charbon", "graphite", "lagune", "petrole",
     "terre", "framboise", "rose-poudre", "bois-de-rose",
     "ardoise", "lisiere", "panneau", "melange",

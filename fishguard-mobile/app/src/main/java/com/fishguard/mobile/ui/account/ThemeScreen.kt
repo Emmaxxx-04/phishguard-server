@@ -32,11 +32,11 @@ fun ThemeScreen(selected: String, onBack: () -> Unit, onSelect: (String) -> Unit
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         BackHeader("Thème", onBack)
         Text(
-            "Le thème change tout de suite. « Automatique » suit le réglage du téléphone : Clair le jour, Aubergine en mode sombre.",
+            "Le thème change tout de suite. « Automatique » suit le réglage du téléphone : Glacier le jour, Aubergine en mode sombre.",
             style = MaterialTheme.typography.bodySmall, color = c.muted
         )
         Spacer(Modifier.height(14.dp))
-        Vignette("Automatique", "Suit le téléphone", courant == THEME_AUTO, LightColors, DarkColors) { onSelect(THEME_AUTO) }
+        Vignette("Automatique", "Suit le téléphone", courant == THEME_AUTO, couleursDuTheme(THEME_DEFAUT, false), DarkColors) { onSelect(THEME_AUTO) }
 
         val (clairs, sombres) = FG_THEMES.partition { !it.colors.isDark }
         SectionLabel("Clairs")

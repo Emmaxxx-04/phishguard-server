@@ -8,16 +8,16 @@ import org.junit.Test
 class ThemesTest {
 
     @Test fun clairParDefaut() {
-        assertEquals("clair", normaliserTheme(null))
-        assertEquals("clair", normaliserTheme(""))
+        assertEquals("glacier", normaliserTheme(null))
+        assertEquals("glacier", normaliserTheme(""))
         assertFalse(couleursDuTheme(null, systemeSombre = true).isDark)
     }
 
     @Test fun anciennesValeursConverties() {
-        assertEquals("clair", normaliserTheme("LIGHT"))
+        assertEquals("glacier", normaliserTheme("LIGHT"))
         assertEquals("aubergine", normaliserTheme("DARK"))
         assertEquals("auto", normaliserTheme("SYSTEM"))
-        assertEquals("clair", normaliserTheme("rose-fluo"))
+        assertEquals("glacier", normaliserTheme("rose-fluo"))
     }
 
     @Test fun automatiqueSuitLeTelephone() {
@@ -29,7 +29,7 @@ class ThemesTest {
         // Le site propose en plus les styles Ardoise, Lisière, Panneau et Mélange (polices).
         val ids = FG_THEMES.map { it.id }.toSet()
         assertEquals(
-            setOf("clair", "vert-togo", "cobalt", "aubergine", "bleu-nuit", "charbon", "graphite", "lagune",
+            setOf("glacier", "clair", "vert-togo", "cobalt", "aubergine", "bleu-nuit", "charbon", "graphite", "lagune",
                 "petrole", "terre", "framboise", "rose-poudre", "bois-de-rose"),
             ids
         )
