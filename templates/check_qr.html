@@ -227,6 +227,7 @@
 
 </style>
 <script src="{{ url_for('static', filename='js/signaler.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/quiz.js') }}?v=1" defer></script>
 {% include "_theme.html" %}
 </head>
 <body>
@@ -351,6 +352,8 @@
     <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
     <ul class="reasons" id="reasonsList"></ul>
 
+    <div id="quizBox"></div>
+
     <div id="reportBox"></div>
 
     <div class="disclaimer">
@@ -442,7 +445,7 @@ async function analyzeDecoded(text){
     const res = await fetch('/api/analyze', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, channel: 'qr-code', sender: 'verificateur-qr'})
+      body: JSON.stringify({text, channel: 'qr-code', sender: 'verificateur-qr', quiz: true})
     });
     const data = await res.json();
 
@@ -461,6 +464,7 @@ async function analyzeDecoded(text){
       if(r.startsWith('Signalé par la communauté')) li.className = 'community';
       reasonsList.appendChild(li);
     });
+    if(window.FGQuiz) FGQuiz.attach(document.getElementById('quizBox'), data.quiz);
     if(window.FGSignaler){
       const isLink = /^(https?:\/\/|www\.)/i.test(text.trim());
       FGSignaler.attach(document.getElementById('reportBox'),

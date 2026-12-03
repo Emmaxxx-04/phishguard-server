@@ -35,6 +35,7 @@ from user_keys import (init_user_key_tables, create_user_key, resolve_user_key, 
                        revoke_raw_key, list_user_keys, MAX_ACTIVE_KEYS)
 from signalements import init_report_tables, register_reports, rechercher as rechercher_liste_noire, raison_communaute
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
+from quiz import emettre_quiz, init_quiz_tables, register_quiz
 from plans import PLANS, PLAN_ORDER, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
@@ -107,6 +108,7 @@ ACCOUNT_CHANGE_LIMITER = RateLimiter(limit=10, window=15 * 60)
 # Emails envoyes a la demande (renvoi de verification) et formulaire de contact
 EMAIL_SEND_LIMITER = RateLimiter(limit=3, window=60 * 60)
 CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
+QUIZ_LIMITER = RateLimiter(limit=120, window=10 * 60)
 # Signalements communautaires : largement assez pour un usage honnete, trop
 # peu pour remplir la liste noire avec un script.
 REPORT_LIMITER = RateLimiter(limit=30, window=60 * 60)
@@ -115,7 +117,7 @@ KEY_CREATE_LIMITER = RateLimiter(limit=10, window=60 * 60)
 ALL_LIMITERS = [
     LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
     THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
-    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER, KEY_CREATE_LIMITER,
+    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER, KEY_CREATE_LIMITER, QUIZ_LIMITER,
 ]
 # Origines des extensions de navigateur autorisees a demander une cle avec le
 # cookie de session (POST /api/extension/connect). Une page web ne peut pas
@@ -652,6 +654,7 @@ def init_db():
         init_org_tables(conn)
         init_legal_tables(conn)
         init_report_tables(conn)
+        init_quiz_tables(conn)
 
         conn.commit()
         conn.close()
@@ -1973,9 +1976,19 @@ def api_analyze():
             f"Expediteur recidiviste : deja flagge {reputation['phishing_count']}/{reputation['total_count']} fois"
         )
 
-    analysis_id = save_analysis(result, user_id=resolve_current_user_id())
+    user_id = resolve_current_user_id()
+    analysis_id = save_analysis(result, user_id=user_id)
     result["id"] = analysis_id
     result["reputation"] = reputation
+    # Mini-quiz pedagogique (voir quiz.py) : seulement si la page le demande
+    # (verificateurs du site), pour ne pas alourdir l'extension et l'appli.
+    if data.get("quiz") and result["label"] == "PHISHING":
+        try:
+            quiz = emettre_quiz(result, user_id, analysis_id, _FERNET)
+            if quiz:
+                result["quiz"] = quiz
+        except Exception as e:
+            print(f"[QUIZ] Generation impossible: {type(e).__name__}", flush=True)
     return jsonify(result)
 
 
@@ -2746,6 +2759,8 @@ register_reports(
     app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id,
     is_admin=_is_fishguard_admin, rate_limit=rate_limited(REPORT_LIMITER),
 )
+register_quiz(app, get_db=get_db, resolve_user_id=resolve_current_user_id, fernet=_FERNET,
+              rate_limit=rate_limited(QUIZ_LIMITER))
 register_legal(app, get_db=get_db, login_required=login_required, plans=PLANS, format_price=format_price)
 
 _start_background_threads()

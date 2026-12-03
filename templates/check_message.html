@@ -311,6 +311,7 @@
   }
 </style>
 <script src="{{ url_for('static', filename='js/signaler.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/quiz.js') }}?v=1" defer></script>
 {% include "_theme.html" %}
 </head>
 <body>
@@ -469,6 +470,8 @@
       <ul id="adviceList"></ul>
     </div>
 
+    <div id="quizBox"></div>
+
     <div class="feedback" id="feedback">
       <span>FishGuard s'est trompé ?</span>
       <button type="button" class="ghost" data-fb="LEGITIME">Ce n'est pas une arnaque</button>
@@ -609,6 +612,8 @@
     $('fbDone').textContent = '';
     document.querySelectorAll('#feedback button').forEach(b => b.disabled = false);
 
+    if(window.FGQuiz) FGQuiz.attach($('quizBox'), data.quiz);
+
     const reportBox = $('reportBox');
     if(window.FGSignaler){
       const sent = data.text;
@@ -643,7 +648,7 @@
     try{
       const res = await fetch('/api/analyze', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({text, channel:'message-check', sender:'message-colle'})
+        body: JSON.stringify({text, channel:'message-check', sender:'message-colle', quiz:true})
       });
       if(res.status === 401){ showError('Connecte-toi pour analyser un message.', ['/login?next=/check-message', 'Se connecter →']); return; }
       if(res.status === 429){ showError('Trop d’analyses d’un coup. Réessaie dans quelques minutes.'); return; }
