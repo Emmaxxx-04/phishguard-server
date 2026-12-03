@@ -39,6 +39,9 @@
 
   // Cle interne du compte Gmail (« ik »), necessaire pour « Afficher l'original ».
   function findIk(doc) {
+    // Pose par lib/gmail-ik.js, qui lit GLOBALS dans la page.
+    const fromPage = doc.documentElement.getAttribute("data-fishguard-ik");
+    if (fromPage && /^[0-9a-f]{6,16}$/.test(fromPage)) return fromPage;
     for (const s of doc.querySelectorAll("script:not([src])")) {
       const m = (s.textContent || "").match(/GLOBALS=\[(?:[^,\]]*,){9}"([0-9a-f]{6,16})"/);
       if (m) return m[1];
@@ -63,7 +66,10 @@
   // et le serveur juge sans cette information.
   async function readSenderAuth(doc, loc, messageEl) {
     const url = originalUrl(doc, loc, messageEl);
-    if (!url) return null;
+    if (!url) {
+      console.info("[FishGuard] Vérification de l'expéditeur non lue (cle Gmail ou identifiant du message introuvable).");
+      return null;
+    }
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 3000);
@@ -72,8 +78,13 @@
       if (!res.ok) return null;
       const html = await res.text();
       const pre = new DOMParser().parseFromString(html, "text/html").getElementById("raw_message_text");
-      return parseAuthResults(pre ? pre.textContent : html);
+      const auth = parseAuthResults(pre ? pre.textContent : html);
+      console.info(auth
+        ? `[FishGuard] Vérification de l'expéditeur par Gmail : DMARC ${auth.dmarc} (${auth.domain || "domaine inconnu"}).`
+        : "[FishGuard] Vérification de l'expéditeur non lue (en-tête absent).");
+      return auth;
     } catch (e) {
+      console.info("[FishGuard] Vérification de l'expéditeur non lue (" + (e && e.name || "erreur") + ").");
       return null;
     }
   }

@@ -1,16 +1,23 @@
 {
   "manifest_version": 3,
   "name": "FishGuard",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Protection anti-phishing et anti-arnaques Mobile Money : liens, sites, Gmail, Outlook, WhatsApp, Telegram et Messenger.",
-  "minimum_chrome_version": "110",
+  "minimum_chrome_version": "111",
   "icons": {
     "16": "icon16.png",
     "48": "icon48.png",
     "128": "icon128.png"
   },
-  "permissions": ["storage", "notifications", "cookies"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": [
+    "storage",
+    "notifications",
+    "cookies"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -26,10 +33,29 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://mail.google.com/*"],
-      "js": ["lib/rules.js", "lib/ui.js", "lib/gmail-auth.js", "content.js"],
-      "css": ["style.css"],
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "lib/rules.js",
+        "lib/ui.js",
+        "lib/gmail-auth.js",
+        "content.js"
+      ],
+      "css": [
+        "style.css"
+      ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "lib/gmail-ik.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
     },
     {
       "matches": [
@@ -41,21 +67,41 @@
         "https://outlook.office.com/*",
         "https://outlook.office365.com/*"
       ],
-      "js": ["lib/rules.js", "lib/ui.js", "messaging.js"],
-      "css": ["style.css"],
+      "js": [
+        "lib/rules.js",
+        "lib/ui.js",
+        "messaging.js"
+      ],
+      "css": [
+        "style.css"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "exclude_matches": ["https://mail.google.com/*"],
-      "js": ["lib/rules.js", "lib/ui.js", "global-guard.js", "page-monitor.js"],
-      "css": ["style.css"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "lib/rules.js",
+        "lib/ui.js",
+        "global-guard.js",
+        "page-monitor.js"
+      ],
+      "css": [
+        "style.css"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["logo-bandeau.png"],
+      "resources": [
+        "logo-bandeau.png"
+      ],
       "matches": [
         "https://mail.google.com/*",
         "https://outlook.live.com/*",

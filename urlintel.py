@@ -83,7 +83,10 @@ LURE_AFFIXES = {
 # identifiants hexadecimaux, adresses IP ecrites avec des tirets.
 TECHNICAL_LABEL = re.compile(
     r"([0-9a-f]{16,}|(exploit|lab|labs|instance|vm|box|node|env)-[0-9a-f]{12,}|"
-    r"\d{1,3}(-\d{1,3}){3}(--[a-z0-9-]+)?)"
+    r"\d{1,3}(-\d{1,3}){3}(--[a-z0-9-]+)?|"
+    # Sous-domaines de suivi des plateformes d'envoi (SendGrid et autres) :
+    # url1234.render.com, em5678.exemple.com.
+    r"(url|em)\d{1,6})"
 )
 
 GOV_TOKENS = {"gouv", "gov", "gouvernement", "government", "govt", "ministere", "ministry", "minister"}
