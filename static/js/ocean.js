@@ -84,8 +84,8 @@
       dctx.lineTo(W, H); dctx.closePath(); dctx.fill();
       rochers.forEach(function(r){
         var rg = dctx.createLinearGradient(0, H - r.r * r.h - 30, 0, H);
-        rg.addColorStop(0, rgba(mix(C.bas, C.clair ? [120, 150, 160] : [90, 90, 100], .4), .8));
-        rg.addColorStop(1, rgba(mix(C.bas, [0, 0, 0], .25), .9));
+        rg.addColorStop(0, rgba(mix(C.bas, C.clair ? [120, 150, 160] : [90, 90, 100], .4), C.clair ? .45 : .7));
+        rg.addColorStop(1, rgba(mix(C.bas, [0, 0, 0], C.clair ? .12 : .25), C.clair ? .55 : .8));
         dctx.fillStyle = rg;
         dctx.beginPath();
         for(var a = 0; a <= 12; a++){
@@ -128,7 +128,7 @@
 
     function dessinerPoisson(f){
       var L = f.len, Hh = L * f.e.h, k = Math.sin(f.ph), c = Math.cos(f.ph);
-      var alpha = (C.clair ? .22 : .2) + f.z * (C.clair ? .6 : .7);
+      var alpha = (C.clair ? .14 : .16) + f.z * (C.clair ? .36 : .52);   // discrets : le texte passe avant
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.a);
@@ -356,7 +356,7 @@
         ctx.beginPath(); ctx.ellipse(o.x, 2, o.r, o.r * .25, 0, 0, 6.283); ctx.stroke();
       }
       if(h.etat === 'attente') return;
-      ctx.strokeStyle = C.clair ? 'rgba(30,50,60,.6)' : 'rgba(220,235,240,.5)';
+      ctx.strokeStyle = C.clair ? 'rgba(30,50,60,.38)' : 'rgba(220,235,240,.38)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       var hx, hy;                                                    // point d'ou pend l'hamecon
@@ -376,7 +376,7 @@
       // plomb, hamecon et ver, dans le prolongement de la ligne
       var ang = Math.atan2(h.y - hy, h.x - hx) - Math.PI / 2;
       ctx.save();
-      ctx.translate(h.x, h.y);
+      ctx.translate(h.x, h.y); ctx.globalAlpha = .7;
       ctx.rotate(clamp(ang, -1.2, 1.2));
       ctx.fillStyle = C.clair ? '#5B6670' : '#9AA6AE';
       ctx.beginPath(); ctx.ellipse(0, -16, 3.2, 4.5, 0, 0, 6.283); ctx.fill();
@@ -484,7 +484,7 @@
     function dessinerAlgues(){
       algues.forEach(function(a){
         ctx.save();
-        ctx.globalAlpha = (C.clair ? .35 : .45) + a.z * .45;
+        ctx.globalAlpha = (C.clair ? .2 : .32) + a.z * (C.clair ? .28 : .36);
         ctx.fillStyle = rgba(mix(C.algue, C.haut, (1 - a.z) * .5));
         var seg = 8, pts = [];
         for(var i = 0; i <= seg; i++){

@@ -312,9 +312,9 @@ label, .ck-kicker, .st-kicker, .kicker, th{letter-spacing:0 !important}
    .fg-apercu reprend les memes jetons pour les vignettes du selecteur.
    ===================================================================== */
 html[data-palette="glacier"], .fg-apercu[data-palette="glacier"]{
-  --bg:#E8F3F9; --bg-deep:#E8F3F9; --surface:rgba(255,255,255,.80); --surface-2:#EEF6FA;
-  --panel:rgba(255,255,255,.80); --panel-2:#EEF6FA; --line:#D2E5EF; --line-2:#B4D3E2;
-  --text:#0B2233; --muted:#3E5A6C; --muted-dim:#6A8798;
+  --bg:#E8F3F9; --bg-deep:#E8F3F9; --surface:rgba(255,255,255,.93); --surface-2:#EEF6FA;
+  --panel:rgba(255,255,255,.93); --panel-2:#EEF6FA; --line:#D2E5EF; --line-2:#B4D3E2;
+  --text:#071B29; --muted:#2C4657; --muted-dim:#537083;
   --accent:#1590B8; --on-accent:#FFFFFF; --accent-2:#0B7FA6;
   --poisson:#2BB3D9; --hamecon:#0B5F7E;
 }
@@ -424,11 +424,11 @@ html[data-palette="melange"], .fg-apercu[data-palette="melange"]{
   --accent:#F2B632; --on-accent:#1B1223; --accent-2:#D8C4EA;
   --f-body:'Andika',system-ui,sans-serif; --f-display:'Rammetto One',system-ui,sans-serif;
 }
-/* ---------- Glacier (clair par defaut) : ville de glace en fond, cartes givrees ---------- */
+/* ---------- Glacier (clair par defaut) : fond sous-marin discret, cartes givrees presque opaques ---------- */
 html[data-palette="glacier"]{--eau-haut:#F2FAFD; --eau-bas:#8FCBE0}
 html[data-palette="glacier"] .sidebar{background:rgba(255,255,255,.72) !important; backdrop-filter:blur(14px) !important; -webkit-backdrop-filter:blur(14px) !important}
 html[data-palette="glacier"] :is(.panel, .card, .analytics-panel, .settings-card, .rep-card, .ck-card, .compose, .result,
-  .question-card, .score-panel, .st-panel, .auth-card, .login-card, .box, .stat-card, .lp-demo, .st-tabs, .st-hero){
+  .question-card, .score-panel, .st-panel, .auth-card, .login-card, .box, .stat-card, .lp-demo, .st-tabs, .st-hero, .lp-offre){
   backdrop-filter:blur(14px) saturate(1.15) !important; -webkit-backdrop-filter:blur(14px) saturate(1.15) !important;
   box-shadow:0 10px 30px -18px rgba(11,95,126,.35) !important}
 html[data-palette="glacier"] h1 span, html[data-palette="glacier"] .lp-hero h1 span{color:var(--accent) !important}
@@ -465,3 +465,8 @@ html[data-palette] .welcome-title, html[data-palette] .sidebar-brand-text{font-f
 .fg-split{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line)}
 .fg-split .fg-apercu{grid-template-columns:1fr; border-bottom:0}
 .fg-split .fg-apercu .a-menu{display:none}
+
+/* Glacier : un halo d'eau claire derriere les textes poses sur le fond, pour
+   qu'ils restent devant les poissons et les algues. */
+html[data-palette="glacier"] :is(h1, h2, h3, p, li, .intro, .lp-chiffre, .lp-note){
+  text-shadow:0 0 2px rgba(240,248,252,.95), 0 0 14px rgba(240,248,252,.9), 0 0 28px rgba(240,248,252,.6)}
