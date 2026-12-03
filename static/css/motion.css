@@ -1,0 +1,126 @@
+/* =====================================================================
+   FishGuard : micro-animations (boutons, cartes, chiffres, menu, theme).
+   Tout est sous html.fg-motion, pose par _theme.html seulement si
+   l'appareil n'a pas demande moins d'animations : rien ne bouge sinon.
+   Les couleurs viennent des jetons du theme (currentColor, --accent...),
+   donc les effets suivent les 18 themes sans regle par theme.
+   Charge APRES theme.css, d'ou les !important plus precis qui reprennent
+   la main sur les "transform:none !important" de l'identite Sobre.
+   ===================================================================== */
+
+/* Ressort court : depasse un peu puis se pose. */
+html.fg-motion{--fg-ressort:cubic-bezier(.3,1.45,.55,1); --fg-doux:cubic-bezier(.2,.8,.2,1)}
+
+/* ---------- Apparition en cascade (motion.js marque et revele) ---------- */
+@keyframes fg-monte{from{opacity:0; transform:translateY(14px)}to{opacity:1; transform:none}}
+html.fg-entree :is(.lp-hero h1, .lp-hero .lead, .lp-hero .lp-acts, .lp-hero .note, .lp-demo, .lp-chiffres > div,
+  .lp-sec h2, .lp-sec .intro, .lp-table tbody tr, .lp-etapes article, .lp-ou article, .lp-offre, .lp-fin,
+  .page-header, .stat-card, .analytics-panel, .panel, .settings-card, .question-card, .score-panel,
+  .msg-main .intro, .compose, .card){opacity:0}
+html.fg-motion .fg-attend{opacity:0}
+html.fg-motion .fg-montre{animation:fg-monte .6s var(--fg-doux) both; animation-delay:var(--fg-d, 0ms)}
+
+/* ---------- Boutons : enfoncement a ressort ---------- */
+html.fg-motion :is(button, .btn, .lp-btn, .nav-btn, .action-btn, .chip, .period-chip, .fg-chip, .st-tab, .vt-btn){
+  transition:background-color .15s, border-color .15s, color .15s, filter .15s, box-shadow .2s,
+    transform .28s var(--fg-ressort) !important}
+html.fg-motion :is(button, .btn, .lp-btn, .nav-btn, .action-btn, .chip, .period-chip, .fg-chip, .st-tab, .vt-btn):not(:disabled):active{
+  transform:scale(.96) !important; transition-duration:.08s !important}
+html.fg-motion .fg-theme:not(:disabled):active{transform:scale(.97) !important}
+html.fg-motion .fg-theme{transition:border-color .15s, box-shadow .2s, transform .28s var(--fg-ressort) !important}
+html.fg-motion .fg-theme:hover{transform:translateY(-2px) !important}
+
+/* Onde au clic, partie du point touche (span pose par motion.js). */
+.fg-onde-zone{position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; z-index:0}
+.fg-onde{position:absolute; border-radius:50%; background:currentColor; opacity:.22; transform:scale(0);
+  pointer-events:none; animation:fg-onde .6s var(--fg-doux) forwards}
+@keyframes fg-onde{to{transform:scale(1); opacity:0}}
+
+/* Reflet qui traverse les boutons pleins au survol (une seule fois). */
+.fg-reflet{position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; z-index:0}
+.fg-reflet::before{content:""; position:absolute; top:-20%; bottom:-20%; left:0; width:40%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent);
+  transform:translateX(-120%) skewX(-18deg)}
+.fg-plein:hover > .fg-reflet::before{transform:translateX(320%) skewX(-18deg); transition:transform .75s var(--fg-doux)}
+
+/* Bouton principal : petit soulevement au survol. */
+html.fg-motion .lp-btn:not(.sec):hover{transform:translateY(-1px) !important;
+  box-shadow:0 10px 22px -12px color-mix(in srgb, var(--accent) 80%, transparent) !important}
+html.fg-motion .lp-btn:not(.sec):active{transform:scale(.96) !important}
+
+/* ---------- Menu lateral ---------- */
+html.fg-motion .nav-link{transition:background-color .15s, color .15s, padding-left .25s var(--fg-doux) !important}
+html.fg-motion .nav-link svg{transition:transform .3s var(--fg-ressort), opacity .15s !important}
+html.fg-motion .nav-link:hover svg{transform:translateX(2px) scale(1.12) !important; opacity:1}
+html.fg-motion .nav-link.active{animation:fg-barre .45s var(--fg-doux) both}
+@keyframes fg-barre{from{box-shadow:inset 0 0 0 var(--accent)}to{box-shadow:inset 2px 0 0 var(--accent)}}
+/* Menu mobile : les liens arrivent l'un apres l'autre. */
+@keyframes fg-glisse{from{opacity:0; transform:translateX(-14px)}to{opacity:1; transform:none}}
+html.fg-motion .sidebar.mobile-open .nav-link{animation:fg-glisse .4s var(--fg-doux) both; animation-delay:calc(var(--fg-i, 0) * 35ms + 80ms)}
+html.fg-motion .sidebar{transition:width .2s ease, transform .35s var(--fg-doux) !important}
+
+/* Logo : le poisson frétille au survol. */
+@keyframes fg-fretille{0%,100%{transform:none}25%{transform:rotate(-9deg)}55%{transform:rotate(6deg)}80%{transform:rotate(-2deg)}}
+html.fg-motion :is(.sidebar-brand, .lp-logo, .logo-row):hover img{animation:fg-fretille .6s ease-in-out}
+
+/* Pastille "en ligne" : un ping de sonar regulier. */
+html.fg-motion .status-pill-header .dot{position:relative}
+html.fg-motion .status-pill-header .dot::after{content:""; position:absolute; inset:0; border-radius:50%;
+  background:var(--safe); animation:fg-sonar 2.4s ease-out infinite}
+@keyframes fg-sonar{0%{transform:scale(1); opacity:.55}70%,100%{transform:scale(3.4); opacity:0}}
+
+/* Bouton lune/soleil : l'icone tourne quand le theme change. */
+html.fg-motion .theme-toggle.fg-tourne svg{animation:fg-tourne .6s var(--fg-ressort)}
+@keyframes fg-tourne{from{transform:rotate(-120deg) scale(.6); opacity:0}to{transform:none; opacity:1}}
+
+/* ---------- Accueil ---------- */
+/* Liens du haut : un trait qui se dessine depuis la gauche. */
+html.fg-motion .lp-top nav a{background:linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  padding-bottom:3px; transition:background-size .3s var(--fg-doux), color .15s}
+html.fg-motion .lp-top nav a:hover{background-size:100% 1px}
+
+/* Exemple d'analyse : les passages suspects sont surlignes au feutre. */
+@keyframes fg-feutre{from{background-size:0 2px, 0 100%}}
+html.fg-motion .lp-demo .hl{box-shadow:none !important; background-repeat:no-repeat; background-position:0 100%, 0 0;
+  background-size:100% 2px, 100% 100%; animation:fg-feutre .55s var(--fg-doux) backwards}
+html.fg-motion .lp-demo .hl.hi{background-image:linear-gradient(var(--danger), var(--danger)), linear-gradient(var(--danger-bg), var(--danger-bg))}
+html.fg-motion .lp-demo .hl.mid{background-image:linear-gradient(var(--warn), var(--warn)), linear-gradient(var(--warn-bg), var(--warn-bg))}
+html.fg-motion .lp-demo .hl.lo{background-image:linear-gradient(var(--safe), var(--safe)), linear-gradient(var(--safe-bg), var(--safe-bg))}
+html.fg-motion .lp-demo .hl:nth-of-type(1){animation-delay:.15s}
+html.fg-motion .lp-demo .hl:nth-of-type(2){animation-delay:.4s}
+html.fg-motion .lp-demo .hl:nth-of-type(3){animation-delay:.65s}
+html.fg-motion .lp-demo.fg-attend .hl{animation-play-state:paused}
+/* Onglets de l'exemple : le trait d'accent glisse sous l'onglet choisi. */
+html.fg-motion .lp-tabs button{transition:color .15s, background-color .15s, box-shadow .3s var(--fg-doux), transform .28s var(--fg-ressort) !important}
+html.fg-motion .lp-verdict b, html.fg-motion .lp-conseil, html.fg-motion .lp-demo .de{animation:fg-fondu .4s ease both}
+@keyframes fg-fondu{from{opacity:0}}
+
+/* Jauge : le curseur part de zero quand elle apparait. */
+@keyframes fg-depuis-zero{from{left:0}}
+html.fg-motion :is(.fg-montre, .result.show) .fg-curseur{animation:fg-depuis-zero 1.1s var(--fg-doux) .25s backwards}
+
+/* Offres et cartes d'information : on les souleve au survol. */
+html.fg-motion :is(.lp-offre, .lp-ou article){transition:transform .3s var(--fg-ressort), box-shadow .3s, background-color .2s}
+html.fg-motion .lp-offre:hover{transform:translateY(-4px); position:relative; z-index:1;
+  box-shadow:0 18px 36px -22px color-mix(in srgb, var(--text) 45%, transparent) !important}
+html.fg-motion .lp-offre.mise:hover{box-shadow:inset 0 3px 0 var(--accent), 0 18px 36px -22px color-mix(in srgb, var(--text) 45%, transparent) !important}
+html.fg-motion .lp-etapes .n{display:inline-block}
+html.fg-motion .lp-etapes .fg-montre .n{animation:fg-saute .5s var(--fg-ressort) calc(var(--fg-d, 0ms) + .25s) backwards}
+@keyframes fg-saute{from{transform:scale(.3); opacity:0}}
+html.fg-motion .lp-table tbody tr{transition:background-color .2s}
+
+/* ---------- Outils ---------- */
+/* Case cochee du Security Check-up : petit rebond. */
+html.fg-motion .question-card input:checked{animation:fg-coche .35s var(--fg-ressort)}
+@keyframes fg-coche{from{transform:scale(.6)}}
+/* Puces de periode et filtres : rebond au choix. */
+html.fg-motion :is(.period-chip.active, .fg-chip.on){animation:fg-coche .35s var(--fg-ressort)}
+
+/* ---------- Changement de theme : vague circulaire (View Transitions) ---------- */
+::view-transition-old(root), ::view-transition-new(root){animation:none; mix-blend-mode:normal}
+::view-transition-new(root){z-index:2}
+
+@media (prefers-reduced-motion: reduce){
+  .fg-onde, .fg-reflet, .fg-onde-zone{display:none !important}
+  .fg-attend{opacity:1 !important}
+}
