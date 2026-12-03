@@ -121,5 +121,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=14">
-<script src="{{ url_for('static', filename='js/motion.js') }}?v=1" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v=1">
+<script>
+/* Micro-animations (static/css/motion.css, static/js/motion.js) : seulement si
+   l'appareil n'a pas demande moins d'animations. fg-entree cache les blocs qui
+   vont apparaitre en cascade ; filet de securite si motion.js ne se charge pas. */
+(function(){
+  var r = document.documentElement;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  r.classList.add('fg-motion', 'fg-entree');
+  setTimeout(function(){ r.classList.remove('fg-entree'); }, 2500);
+})();
+</script>
+<script src="{{ url_for('static', filename='js/motion.js') }}?v=2" defer></script>
 <script src="{{ url_for('static', filename='js/ocean.js') }}?v=9" defer></script>
