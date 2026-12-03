@@ -117,6 +117,15 @@
       fin.append(n, t);
       stage.appendChild(fin);
       box.classList.add('done');
+      // Score de vigilance mis a jour (voir vigilance.py)
+      fetch('/api/vigilance').then(r => r.ok ? r.json() : null).then(v => {
+        if(!v) return;
+        const p = el('p', 'fg-quiz-points');
+        p.append('Ton score de vigilance : ', el('b', null, v.points + ' points'), ' · ' + v.niveau.nom + '. ');
+        const a = el('a', null, 'Voir mon score'); a.href = '/';
+        p.appendChild(a);
+        stage.appendChild(p);
+      }).catch(() => {});
     }
 
     start.addEventListener('click', () => {

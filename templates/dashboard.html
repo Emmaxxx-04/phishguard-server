@@ -536,6 +536,27 @@
   </div>
 </div>
 
+{% if vigilance %}{% set vn = vigilance.niveau %}
+<section class="panel vg-panel" id="vigilanceSection" style="padding:20px 24px;">
+  <h2>Ton score de vigilance</h2>
+  <div class="desc">Il monte quand tu réponds au quiz après une arnaque et quand tu signales une arnaque. Il ne dépend que de toi : pas de classement.</div>
+  <div class="vg-perso">
+    <div class="vg-perso-score"><b>{{ vigilance.points }}</b><span>points</span></div>
+    <div>
+      <div class="vg-niveau"><strong>{{ vn.nom }}</strong>
+        <span>{% if vn.suivant %}{{ vn.suivant - vigilance.points }} pts avant « {{ vn.suivant_nom }} »{% else %}Niveau maximal{% endif %}</span></div>
+      <div class="vg-jauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ vn.progression }}" aria-label="Progression vers le niveau suivant"><i style="--p:{{ vn.progression }}%"></i></div>
+    </div>
+    <div class="vg-detail">
+      <div><b>{% if vigilance.quiz.taux is not none %}{{ vigilance.quiz.taux }} %{% else %}–{% endif %}</b><span>de bonnes réponses au quiz</span></div>
+      <div><b>{{ vigilance.signalements.total }}</b><span>arnaque{% if vigilance.signalements.total > 1 %}s{% endif %} signalée{% if vigilance.signalements.total > 1 %}s{% endif %}</span></div>
+      <div><b>{{ vigilance.signalements.confirmes }}</b><span>signalement{% if vigilance.signalements.confirmes > 1 %}s{% endif %} confirmé{% if vigilance.signalements.confirmes > 1 %}s{% endif %}</span></div>
+    </div>
+    {% if vigilance.points == 0 %}<p class="vg-astuce">Pour commencer : <a href="/check-message">vérifie un message</a> suspect et réponds au mini-quiz qui suit le verdict.</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
 {% endif %}
 
 {% if page == "stats" %}

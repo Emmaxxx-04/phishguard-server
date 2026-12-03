@@ -562,3 +562,56 @@ html.fg-motion .fg-quiz-fb{animation:fg-quiz-in .3s ease both}
   .fg-quiz{padding:12px}
   .fg-quiz-start{width:100%}
 }
+
+/* =====================================================================
+   Score de vigilance (vigilance.py) : tableau de bord, fin du quiz,
+   onglet Vigilance de l'espace Entreprise
+   ===================================================================== */
+.vg-perso{display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px 28px; align-items:center}
+.vg-perso-score{display:flex; flex-direction:column; gap:2px; min-width:120px}
+.vg-perso-score b{font-size:44px; line-height:1; font-variant-numeric:tabular-nums; color:var(--text)}
+.vg-perso-score span{font-size:13px; color:var(--muted)}
+.vg-niveau{display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px}
+.vg-niveau strong{font-size:16px; color:var(--text)}
+.vg-niveau span{font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+.vg-jauge{height:6px; border-radius:1px; background:var(--line); overflow:hidden}
+.vg-jauge i{display:block; height:100%; width:var(--p,0%); background:var(--accent); border-radius:1px}
+html.fg-motion .vg-jauge i{animation:vg-remplir 1s .2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vg-remplir{from{width:0}}
+.vg-detail{grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+.vg-detail div{border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px 12px}
+.vg-detail b{display:block; font-size:18px; color:var(--text); font-variant-numeric:tabular-nums}
+.vg-detail span{font-size:12px; color:var(--muted)}
+.vg-astuce{grid-column:1/-1; margin:0; font-size:13px; color:var(--muted); line-height:1.55}
+.vg-astuce a{color:var(--accent)}
+@media(max-width:560px){
+  .vg-perso{grid-template-columns:minmax(0,1fr)}
+  .vg-detail{grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+  .vg-detail div{padding:8px 9px}
+  .vg-detail b{font-size:16px}
+  .vg-detail span{font-size:11.5px; line-height:1.35; display:block}
+  .vg-perso-score{flex-direction:row; align-items:baseline; gap:8px}
+}
+.fg-quiz-points{margin:12px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:13.5px; color:var(--muted)}
+.fg-quiz-points b{color:var(--text)}
+.fg-quiz-points a{color:var(--accent)}
+.vg-equipes{list-style:none; margin:0; padding:0; display:grid; gap:12px}
+.vg-equipe{display:flex; gap:12px; align-items:center}
+.vg-rang{flex:0 0 auto; width:28px; height:28px; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;
+  color:var(--muted); border:1px solid var(--line)}
+.vg-equipe:first-child:not(.sans) .vg-rang{color:var(--on-accent); background:var(--accent); border-color:var(--accent)}
+.vg-equipe-corps{flex:1; min-width:0}
+.vg-equipe-tete{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; font-size:14px}
+.vg-equipe-tete .vg-moy{margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums}
+.vg-equipe-tete small{font-weight:400; color:var(--muted); font-size:12px}
+.vg-equipe .bar{margin-top:6px; height:6px; border-radius:1px}
+.vg-equipe.sans .bar > span{background:var(--line-2)}
+.vg-moi td{background:color-mix(in srgb, var(--accent) 7%, transparent)}
+.vg-equipe-form{display:flex; gap:6px; align-items:center}
+.vg-equipe-form input{width:130px; padding:6px 8px; font-size:12.5px}
+@media(max-width:560px){
+  .vg-equipe{align-items:flex-start}
+  .vg-equipe-tete{flex-wrap:nowrap}
+  .vg-equipe-tete b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .vg-equipe-tete .muted, .vg-pm{display:none}
+}

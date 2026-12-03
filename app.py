@@ -36,6 +36,7 @@ from user_keys import (init_user_key_tables, create_user_key, resolve_user_key, 
 from signalements import init_report_tables, register_reports, rechercher as rechercher_liste_noire, raison_communaute
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
 from quiz import emettre_quiz, init_quiz_tables, register_quiz
+from vigilance import init_vigilance_tables, register_vigilance, score as score_vigilance
 from plans import PLANS, PLAN_ORDER, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
@@ -655,6 +656,7 @@ def init_db():
         init_legal_tables(conn)
         init_report_tables(conn)
         init_quiz_tables(conn)
+        init_vigilance_tables(conn)
 
         conn.commit()
         conn.close()
@@ -1107,7 +1109,16 @@ def dashboard():
     if "user_id" not in session:
         plans = [dict(PLANS[k], price_label=format_price(PLANS[k])) for k in PLAN_ORDER]
         return render_template("landing.html", plans=plans)
-    return render_template("dashboard.html", user_name=session.get("user_name"))
+    vigilance = None
+    try:
+        conn = get_db()
+        try:
+            vigilance = score_vigilance(conn, session["user_id"])
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[VIGILANCE] Score indisponible: {type(e).__name__}", flush=True)
+    return render_template("dashboard.html", user_name=session.get("user_name"), vigilance=vigilance)
 
 
 @app.route("/statistiques")
@@ -2761,6 +2772,7 @@ register_reports(
 )
 register_quiz(app, get_db=get_db, resolve_user_id=resolve_current_user_id, fernet=_FERNET,
               rate_limit=rate_limited(QUIZ_LIMITER))
+register_vigilance(app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id)
 register_legal(app, get_db=get_db, login_required=login_required, plans=PLANS, format_price=format_price)
 
 _start_background_threads()
