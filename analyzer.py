@@ -425,17 +425,23 @@ def explain_message(text, hits, url_reasons, domains, ml_words, label, community
 # (gmail.com, outlook.com, live.com, yahoo.com, icloud.com...) : n'importe
 # qui peut y ouvrir une adresse.
 TRUSTED_SENDER_DOMAINS = {
+<<<<<<< HEAD
     # Grands services
+=======
+>>>>>>> 1fb514dd70f6e0c1c6faec2785abe25db60a6600
     "onedrive.com", "microsoft.com", "office.com", "office365.com", "microsoftonline.com",
     "google.com", "youtube.com", "apple.com", "linkedin.com", "github.com",
     "facebookmail.com", "amazon.com", "amazon.fr", "paypal.com", "paypal.fr",
     "netflix.com", "spotify.com", "dropbox.com", "zoom.us", "slack.com",
+<<<<<<< HEAD
     # Banques et operateurs de la region (domaines verifies sur leurs sites
     # officiels ; ne rien ajouter sans verification : un domaine faux ou
     # expire ici pourrait etre achete par un escroc).
     "ecobank.com", "orabank.net", "ubagroup.com", "uba.tg", "coris.bank",
     "bank-of-africa.net", "togocom.tg", "yas.tg", "mixx.tg", "moov-africa.tg",
     "tmoney.tg", "flooz.tg", "brvm.org", "wave.com", "mtn.com",
+=======
+>>>>>>> 1fb514dd70f6e0c1c6faec2785abe25db60a6600
 }
 
 
@@ -449,6 +455,7 @@ def is_trusted_sender(sender) -> bool:
     return bool(d) and any(d == t or d.endswith("." + t) for t in TRUSTED_SENDER_DOMAINS)
 
 
+<<<<<<< HEAD
 def _same_org(a: str, b: str) -> bool:
     return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
 
@@ -476,6 +483,8 @@ def sender_trust(sender, auth=None) -> str:
     return "official"
 
 
+=======
+>>>>>>> 1fb514dd70f6e0c1c6faec2785abe25db60a6600
 def is_known_scam_scenario(text: str) -> bool:
     t = normalize_text(text)
     if re.search(r"par erreur|by mistake|wrongly|in error|erreur de (transfert|depot)", t) and \
@@ -534,7 +543,11 @@ class PhishingAnalyzer:
                 break
         return top_terms
 
+<<<<<<< HEAD
     def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None, sender_auth=None):
+=======
+    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None):
+>>>>>>> 1fb514dd70f6e0c1c6faec2785abe25db60a6600
         """url_only=True : le texte fourni est un LIEN BRUT (pas un message),
         par exemple verifie via /check-url ou intercepte au clic par
         l'extension (global-guard.js). Dans ce cas, on n'applique ni les
@@ -561,6 +574,7 @@ class PhishingAnalyzer:
 
             ml_score = None
             ml_words = []
+<<<<<<< HEAD
             # Expediteur officiel (banque, operateur, grand service) : voir
             # TRUSTED_SENDER_DOMAINS et sender_trust().
             trust = sender_trust(sender, sender_auth)
@@ -575,6 +589,13 @@ class PhishingAnalyzer:
                 reasons = [h["reason"] for h in hits] + list(url_reasons)
 
             if self.model is not None and not relaxed:
+=======
+            # Expediteur connu et aucun indice concret : le vocabulaire seul
+            # ne suffit pas (voir TRUSTED_SENDER_DOMAINS).
+            trusted_quiet = (is_trusted_sender(sender) and not hits and not url_reasons
+                             and not community and not is_known_scam_scenario(text))
+            if self.model is not None and not trusted_quiet:
+>>>>>>> 1fb514dd70f6e0c1c6faec2785abe25db60a6600
                 X = self.vectorizer.transform([text])
                 proba = self.model.predict_proba(X)[0]
                 ml_score = float(proba[1])
@@ -596,6 +617,8 @@ class PhishingAnalyzer:
                         reasons.append(f"Score du modele ML (TF-IDF): {ml_score:.2f}")
             else:
                 final_score = rule_score
+                if trusted_quiet:
+                    reasons.append(f"Expediteur reconnu ({sender_domain(sender)}) et aucun indice concret d'arnaque")
 
             domain = sender_domain(sender)
             if relaxed and trust == "verified":
