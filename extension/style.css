@@ -1,45 +1,120 @@
+/* Bandeau Gmail / Outlook : une fine ligne aux couleurs de Gmail, detail
+   replie. Les variables changent avec le theme clair ou sombre de la page. */
 .phishguard-banner {
-  margin: 12px 20px;
-  border-radius: 10px;
-  padding: 12px 16px;
-  font-family: "Google Sans", Roboto, Arial, sans-serif;
-  font-size: 13px;
-  border: 1px solid;
+  --pg-bg: #fef7e0;
+  --pg-accent: #f9ab00;
+  --pg-title: #b06000;
+  --pg-text: #3c4043;
+  --pg-muted: #5f6368;
+  --pg-line: rgba(60, 64, 67, 0.16);
+  margin: 4px 16px 12px 20px;
+  padding: 7px 10px 7px 12px;
+  border: 0;
+  border-left: 3px solid var(--pg-accent);
+  border-radius: 8px;
+  background: var(--pg-bg);
+  color: var(--pg-text);
+  font: 400 13px/1.45 "Google Sans Text", "Google Sans", Roboto, Arial, sans-serif;
+  box-sizing: border-box;
 }
-
 .phishguard-PHISHING {
-  background: #2a1620;
-  border-color: #ff5470;
-  color: #ffd7de;
+  --pg-bg: #fce8e6;
+  --pg-accent: #d93025;
+  --pg-title: #c5221f;
 }
-.phishguard-SUSPECT {
-  background: #2a2416;
-  border-color: #ffb454;
-  color: #ffe7c2;
+.phishguard-dark {
+  --pg-text: #e8eaed;
+  --pg-muted: #9aa0a6;
+  --pg-line: rgba(232, 234, 237, 0.16);
 }
-.phishguard-LEGITIME {
-  background: #16241f;
-  border-color: #34d399;
-  color: #c8f5e4;
+.phishguard-SUSPECT.phishguard-dark {
+  --pg-bg: rgba(253, 214, 99, 0.10);
+  --pg-accent: #fdd663;
+  --pg-title: #fdd663;
+}
+.phishguard-PHISHING.phishguard-dark {
+  --pg-bg: rgba(242, 139, 130, 0.12);
+  --pg-accent: #f28b82;
+  --pg-title: #f28b82;
 }
 
-.phishguard-header {
+.phishguard-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phishguard-logo {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
 }
 
 .phishguard-badge {
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  font-size: 12px;
+  flex: none;
+  font-weight: 600;
+  color: var(--pg-title);
 }
 
-.phishguard-brand {
-  font-size: 11px;
-  opacity: 0.7;
+.phishguard-text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
+
+.phishguard-toggle {
+  flex: none;
+  margin: 0 0 0 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pg-title);
+  font: 500 12.5px/1.4 "Google Sans", Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+.phishguard-toggle:hover { background: var(--pg-line); }
+.phishguard-toggle:focus-visible { outline: 2px solid var(--pg-accent); outline-offset: 1px; }
+
+.phishguard-details {
+  margin: 6px 0 2px 26px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pg-line);
+}
+.phishguard-details[hidden] { display: none; }
+
+.phishguard-banner .phishguard-reasons {
+  margin: 0 0 4px;
+  padding-left: 16px;
+  line-height: 1.5;
+}
+
+.phishguard-meta {
+  font-size: 12px;
+  color: var(--pg-muted);
+}
+
+/* Email sans risque : simple pastille verte. */
+.phishguard-ok {
+  --pg-bg: #e6f4ea;
+  --pg-text: #137333;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 2px 10px 2px 6px;
+  border-left: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+}
+.phishguard-ok.phishguard-dark {
+  --pg-bg: rgba(129, 201, 149, 0.12);
+  --pg-text: #81c995;
+}
+.phishguard-ok .phishguard-logo { width: 16px; height: 16px; }
 
 .phishguard-reasons {
   margin: 0;

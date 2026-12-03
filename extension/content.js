@@ -54,7 +54,7 @@
     document.querySelectorAll(".phishguard-banner").forEach((b) => b.remove());
     const container = document.querySelector("div.adn.ads") || data.anchorEl.closest(".adn");
     if (!container || !container.parentElement) return;
-    container.parentElement.insertBefore(makeBanner(res.result), container);
+    container.parentElement.insertBefore(makeBanner(res.result, null, container), container);
     if (res.result.label !== "LEGITIME") guardLinks(container, res.result);
   }
 
