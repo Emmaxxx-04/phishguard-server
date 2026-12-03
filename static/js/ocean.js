@@ -215,28 +215,28 @@
 
     function lancer(c){
       var h = ham;
-      h.cible = c; c.attire = true;
+      h.cible = c; c.app = null; c.mord = false;
       h.sens = Math.random() < .5 ? 1 : -1;
       h.prof = clamp(c.y + rnd(-30, 30), H * .22, H * .68);
       var entree = clamp(c.x - h.sens * rnd(110, 170), 40, W - 40);
       // le plomb arrive d'au-dessus de l'eau, en fin de trajectoire de lancer
       h.vx = h.sens * rnd(170, 210); h.vy = 150;
       h.x = entree - h.vx * .3; h.y = -h.vy * .3 - 300 * .09 / 2 - 10;
-      h.ex = entree; h.mou = 0; h.vit = 0;
+      h.ex = entree; h.mou = 0; h.vit = 0; h.tension = 0;
       h.etat = 'lancer'; h.minuteur = 0; h.entree = false;
     }
 
     // Points de controle de la ligne sous l'eau (courbe de Bezier cubique).
     function ligne(){
-      var h = ham, ex = h.ex, ey = 0, px = h.x, py = h.y;
+      var h = ham, ex = h.ex + Math.sin(t * .9) * 3 + Math.sin(t * 1.7) * 1.5, ey = 0, px = h.x, py = h.y;   // la houle balance le point d'entree
       var dx = ex - px, dy = ey - py, L = Math.hypot(dx, dy) || 1;
       var ux = dx / L, uy = dy / L;                                  // de l'hamecon vers la surface
       // la ligne part a l'arriere du plomb quand il bouge vite
-      var v = Math.hypot(h.vx, h.vy), w = clamp(v / 160, 0, .75);
+      var v = Math.hypot(h.vx, h.vy), w = clamp(v / 160, 0, .75) * (1 - h.tension);   // tendue : droite
       var tx = ux * (1 - w) - (v ? h.vx / v : 0) * w, ty = uy * (1 - w) - (v ? h.vy / v : 0) * w;
       var tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
       // ventre : le mou, pousse par le courant qui va et vient lentement
-      var ventre = h.mou * (.85 + .25 * Math.sin(t * .33)) + 6 * Math.sin(t * .21);
+      var ventre = (h.mou * (.85 + .25 * Math.sin(t * .33)) + 6 * Math.sin(t * .21)) * (1 - .9 * h.tension);
       var k = L * .33;
       return {
         x0: ex, y0: ey,
@@ -258,6 +258,7 @@
         return;
       }
       var sous = h.y > 0;
+      h.tension = lisse(h.tension || 0, h.etat === 'lutte' || h.etat === 'remonte' ? 1 : 0, 6, dt);
       if(h.etat === 'lancer' || h.etat === 'appat'){
         if(!sous){
           h.vy += 300 * dt;                                          // vol dans l'air
@@ -268,16 +269,18 @@
           var vyT = clamp((cibleY - h.y) * 1.1, -25, 75);
           h.vy = lisse(h.vy, vyT, h.etat === 'appat' ? 2 : 4.5, dt);
           h.vx = lisse(h.vx, Math.sin(t * .45) * 5, 1.6, dt);
-          // la ligne filee forme un ventre qui grandit pendant la descente
-          h.mou = lisse(h.mou, clamp(h.prof * .3, 30, 120), .9, dt);
+          // pendant la descente la ligne filee forme un ventre ; une fois le plomb
+          // pose, elle se tend sous son poids et redevient presque droite
+          if(h.etat === 'lancer') h.mou = lisse(h.mou, clamp(h.prof * .3, 30, 120), .9, dt);
+          else h.mou = lisse(h.mou, 0, .7, dt);
         }
         h.x += h.vx * dt; h.y += h.vy * dt;
         if(h.etat === 'lancer' && sous && Math.abs(h.y - h.prof) < 8 && Math.abs(h.vy) < 12){
-          h.etat = 'appat'; h.minuteur = 10;
+          h.etat = 'appat'; h.minuteur = 20; h.pose = 0;
         }
       }
       // le point d'entree glisse lentement vers l'aplomb de l'hamecon
-      if(sous) h.ex = lisse(h.ex, h.x - h.sens * 30, .12, dt);
+      if(sous) h.ex = lisse(h.ex, h.etat === 'lancer' ? h.x - h.sens * 30 : h.x, h.etat === 'lancer' ? .12 : .45, dt);
 
       if(!h.entree && sous){                                         // eclaboussure a l'entree
         h.entree = true;
@@ -286,21 +289,28 @@
       }
 
       if(h.etat === 'appat'){
-        h.minuteur -= dt;
+        h.minuteur -= dt; h.pose += dt;
         var f = h.cible;
-        if(!f || h.minuteur <= 0){ if(f) f.attire = false; h.cible = null; h.etat = 'remonte'; return; }
-        if(Math.hypot(h.x - f.x, h.y + 10 - f.y) < f.len * .55){
-          f.pris = true; f.attire = false; h.etat = 'lutte'; h.lutte = 2;
-          h.bx = h.x; h.by = h.y;
+        if(f && poissons.indexOf(f) < 0) f = h.cible = null;
+        if(!f || h.minuteur <= 0){ if(f) f.app = null; h.cible = null; h.etat = 'remonte'; h.vit = 0; return; }
+        // une fois la ligne calme, le poisson remarque le ver (il n'est pas aspire :
+        // il vient de lui-meme, hesite, grignote, puis mord)
+        if(!f.app && h.pose > 1.6){ f.app = 'curieux'; f.touches = Math.random() < .5 ? 1 : 2; }
+        if(f.mord){
+          f.mord = false; f.app = null; f.pris = true; h.etat = 'lutte'; h.lutte = 2.6;
+          h.bx = h.x; h.by = h.y; h.cote = Math.cos(f.a) >= 0 ? 1 : -1;
           for(var i = 0; i < 10; i++) bulles.push({x: h.x + rnd(-8, 8), y: h.y + rnd(-6, 6), r: rnd(1, 3.2), v: rnd(40, 90), ph: rnd(0, 6.28)});
         }
       } else if(h.etat === 'lutte'){
         // ferrage : le mou est repris, le poisson tire par a-coups souples
         h.lutte -= dt;
-        h.mou = lisse(h.mou, 0, 2.5, dt);
-        var gx = h.bx + Math.sin(t * 2.1) * 16 + Math.sin(t * 3.4) * 7;
-        var gy = h.by + Math.sin(t * 2.7) * 7 + 6;
-        var ax = (gx - h.x) * 40 - h.vx * 9, ay = (gy - h.y) * 40 - h.vy * 9;
+        h.mou = lisse(h.mou, 0, 4, dt);
+        // le poisson tire par saccades pour fuir : la ligne, tendue, s'incline vers lui
+        var tir = Math.pow(Math.max(0, Math.sin(t * 4.6)), 3) + .5 * Math.pow(Math.max(0, Math.sin(t * 7.3 + 1)), 4);
+        var gx = h.bx + h.cote * (22 + 30 * tir) + Math.sin(t * 1.7) * 6;
+        var gy = h.by + 8 + 16 * tir;
+        var ax = (gx - h.x) * 55 - h.vx * 10, ay = (gy - h.y) * 55 - h.vy * 10;
+        if(tir > .8 && Math.random() < dt * 4) h.rond.push({x: h.ex, r: 3, a: .45});
         h.vx += ax * dt; h.vy += ay * dt;
         h.x += h.vx * dt; h.y += h.vy * dt;
         if(h.lutte <= 0){ h.etat = 'remonte'; h.vit = 0; }
@@ -355,7 +365,7 @@
         hx = h.x - h.sens * 120; hy = -90;
       } else {
         var l = ligne();
-        ctx.moveTo(l.x0 - h.sens * 90, -80);
+        ctx.moveTo(l.x0 - h.sens * 90, -80);   // la ligne remonte vers la canne
         ctx.lineTo(l.x0, l.y0);
         ctx.bezierCurveTo(l.x1, l.y1, l.x2, l.y2, l.x3, l.y3);
         hx = l.x2; hy = l.y2;
@@ -395,12 +405,35 @@
       f.err += dt * .35;
       var cap = f.cap + Math.sin(f.err) * .32 + Math.sin(f.err * 2.7) * .12;
       var vit = f.v * (1 + .18 * Math.sin(f.err * 1.9));
-      // attire par l'appat
-      if(f.attire && ham.etat === 'appat'){
-        var bx = ham.x, by = ham.y + 18;
-        cap = Math.atan2(by - f.y, bx - f.x);
-        var d = Math.hypot(bx - f.x, by - f.y);
-        vit = clamp(d * .9, 14, f.v * 1.1);
+      // le ver : le poisson le remarque, s'approche en flanant, hesite a distance,
+      // donne un ou deux petits coups (l'appat bouge), puis mord franchement
+      var vire = 2.2;
+      if(f.app && ham.cible === f && ham.etat === 'appat'){
+        var wx = ham.x, wy = ham.y + 18;
+        var tx = f.x + Math.cos(f.a) * f.len * .5, ty = f.y + Math.sin(f.a) * f.len * .5;   // la bouche
+        var d = Math.hypot(wx - tx, wy - ty), vers = Math.atan2(wy - f.y, wx - f.x);
+        f.appT = (f.appT || 0) - dt;
+        vire = 1.3;
+        if(f.app === 'curieux'){
+          cap = vers + Math.sin(f.err * 1.3) * .4 * clamp(d / 220, 0, 1);
+          vit = f.v * (.55 + .35 * clamp(d / 220, 0, 1));
+          if(d < f.len * 1.4){ f.app = 'hesite'; f.appT = rnd(.9, 1.8); }
+        } else if(f.app === 'hesite'){
+          cap = vers;
+          vit = f.appT > 0 && f.recul > 0 ? -16 : clamp((d - f.len * .9) * 1.1, -10, 12);
+          f.recul = (f.recul || 0) - dt;
+          if(f.appT <= 0) f.app = 'pique';
+        } else if(f.app === 'pique'){
+          cap = vers; vire = 3;
+          vit = 30 + f.v;
+          if(d < 4 + f.len * .1){
+            if(f.touches > 0){
+              // petit coup de bouche : le ver tressaute, le poisson recule
+              f.touches--; f.app = 'hesite'; f.appT = rnd(.8, 1.5); f.recul = .45;
+              ham.vx += Math.cos(f.a) * 22; ham.vy += Math.sin(f.a) * 14 + 10;
+            } else f.mord = true;
+          }
+        }
       }
       // fuite pendant qu'un autre se fait prendre
       if(ham.cible && ham.cible.pris && ham.cible !== f){
@@ -410,7 +443,7 @@
       // rester entre la surface et le fond
       if(f.y < H * .1) cap += .6 * (Math.cos(cap) >= 0 ? 1 : -1);
       if(f.y > H * .82) cap -= .6 * (Math.cos(cap) >= 0 ? 1 : -1);
-      f.a += clamp(angleDiff(f.a, cap), -2.2 * dt, 2.2 * dt);
+      f.a += clamp(angleDiff(f.a, cap), -vire * dt, vire * dt);
       f.x += Math.cos(f.a) * vit * dt;
       f.y += Math.sin(f.a) * vit * dt;
       f.ph += dt * (6 + vit * .12);
