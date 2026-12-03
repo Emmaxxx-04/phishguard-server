@@ -132,8 +132,18 @@ async function analyzeLink(url, sourceHost) {
   return { ok: true, result: slim };
 }
 
-async function analyzeEmail(text, sender) {
-  const r = await apiPost("/api/analyze", { text, channel: "email-extension", sender: sender || "inconnu" });
+function cleanSenderAuth(a) {
+  if (!a || typeof a !== "object") return undefined;
+  const dmarc = String(a.dmarc || "").toLowerCase();
+  const domain = String(a.domain || "").toLowerCase();
+  if (!/^[a-z]{2,12}$/.test(dmarc) || !/^[a-z0-9.-]{0,253}$/.test(domain)) return undefined;
+  return { dmarc, domain };
+}
+
+async function analyzeEmail(text, sender, senderAuth) {
+  const r = await apiPost("/api/analyze", {
+    text, channel: "email-extension", sender: sender || "inconnu", sender_auth: cleanSenderAuth(senderAuth),
+  });
   if (!r.ok) return r;
   const slim = slimResult(r.result);
   if (slim.label !== "LEGITIME") recordThreat();
@@ -256,7 +266,7 @@ async function getStatus(tab) {
 // ---------------------------------------------------------------------------
 const HANDLERS = {
   ANALYZE_LINK: (m, sender) => analyzeLink(m.url, sender.tab ? safeHost(sender.tab.url) : null),
-  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender),
+  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender, m.senderAuth),
   ANALYZE_PAGE: (m, sender) => analyzePage(m.page, sender.tab),
   FETCH_MY_KEY: () => fetchMyKey(),
   GET_STATUS: (m) => getStatus(m.tab),

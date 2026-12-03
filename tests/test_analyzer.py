@@ -118,3 +118,51 @@ def test_messagerie_grand_public_et_faux_sous_domaine_non_reconnus():
     assert not is_trusted_sender("quelquun@gmail.com")
     assert not is_trusted_sender("photos@onedrive.com.evil.tk")
     assert not is_trusted_sender("inconnu")
+
+
+ALERTE_ECOBANK = (
+    "Transactional Alert\nNotification de transaction\nCher(e) client(e),\n"
+    "Nous vous informons qu'une transaction a été effectuée sur votre compte.\n"
+    "Montant : 25 000 XOF\nSolde disponible : 143 250 XOF\n"
+    "Si vous n'êtes pas à l'origine de cette opération, veuillez contacter immédiatement notre service client "
+    "au +228 22 21 03 03.\nEcobank ne vous demandera jamais votre code PIN ni votre mot de passe.\n"
+    "Téléchargez l'application Ecobank Mobile : https://ecobank.com/app"
+)
+
+
+def test_vraie_alerte_ecobank_verifiee_non_signalee():
+    r = analyzer.analyze(ALERTE_ECOBANK, channel="email-extension", sender="noreply@ecobank.com",
+                         sender_auth={"dmarc": "pass", "domain": "ecobank.com"})
+    assert r["label"] == "LEGITIME"
+
+
+def test_alerte_ecobank_sans_verification_jamais_plus_que_prudence():
+    r = analyzer.analyze(ALERTE_ECOBANK, channel="email-extension", sender="noreply@ecobank.com")
+    assert r["label"] in ("LEGITIME", "SUSPECT")
+
+
+def test_faux_mail_ecobank_d_un_autre_domaine_reste_dangereux():
+    r = analyzer.analyze(ALERTE_ECOBANK, channel="email-extension", sender="alerte@ecobank-securite.com",
+                         sender_auth={"dmarc": "pass", "domain": "ecobank-securite.com"})
+    assert r["label"] == "PHISHING"
+
+
+def test_adresse_ecobank_usurpee_dmarc_en_echec_reste_dangereuse():
+    r = analyzer.analyze(ALERTE_ECOBANK, channel="email-extension", sender="noreply@ecobank.com",
+                         sender_auth={"dmarc": "fail", "domain": "ecobank.com"})
+    assert r["label"] == "PHISHING"
+    assert "DMARC" in r["reasons"][0]
+
+
+def test_vraie_banque_qui_demande_le_code_pin_reste_signalee():
+    r = analyzer.analyze("Cher client, confirmez votre code PIN en répondant à ce message sous 24h.",
+                         channel="email-extension", sender="noreply@ecobank.com",
+                         sender_auth={"dmarc": "pass", "domain": "ecobank.com"})
+    assert r["label"] != "LEGITIME"
+
+
+def test_dmarc_d_un_autre_domaine_ne_verifie_pas_l_expediteur():
+    from analyzer import sender_trust
+    assert sender_trust("noreply@ecobank.com", {"dmarc": "pass", "domain": "ecobank.com"}) == "verified"
+    assert sender_trust("noreply@ecobank.com", {"dmarc": "pass", "domain": "autre.com"}) == "official"
+    assert sender_trust("noreply@ecobank.com", None) == "official"

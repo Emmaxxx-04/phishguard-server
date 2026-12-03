@@ -425,10 +425,17 @@ def explain_message(text, hits, url_reasons, domains, ml_words, label, community
 # (gmail.com, outlook.com, live.com, yahoo.com, icloud.com...) : n'importe
 # qui peut y ouvrir une adresse.
 TRUSTED_SENDER_DOMAINS = {
+    # Grands services
     "onedrive.com", "microsoft.com", "office.com", "office365.com", "microsoftonline.com",
     "google.com", "youtube.com", "apple.com", "linkedin.com", "github.com",
     "facebookmail.com", "amazon.com", "amazon.fr", "paypal.com", "paypal.fr",
     "netflix.com", "spotify.com", "dropbox.com", "zoom.us", "slack.com",
+    # Banques et operateurs de la region (domaines verifies sur leurs sites
+    # officiels ; ne rien ajouter sans verification : un domaine faux ou
+    # expire ici pourrait etre achete par un escroc).
+    "ecobank.com", "orabank.net", "ubagroup.com", "uba.tg", "coris.bank",
+    "bank-of-africa.net", "togocom.tg", "yas.tg", "mixx.tg", "moov-africa.tg",
+    "tmoney.tg", "flooz.tg", "brvm.org", "wave.com", "mtn.com",
 }
 
 
@@ -440,6 +447,33 @@ def sender_domain(sender) -> str:
 def is_trusted_sender(sender) -> bool:
     d = sender_domain(sender)
     return bool(d) and any(d == t or d.endswith("." + t) for t in TRUSTED_SENDER_DOMAINS)
+
+
+def _same_org(a: str, b: str) -> bool:
+    return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
+
+
+def sender_trust(sender, auth=None) -> str:
+    """Ce que l'on sait de l'expediteur d'un email.
+
+    auth : resultat d'authentification lu par l'extension dans l'en-tete
+    Authentication-Results pose par Gmail ({"dmarc": "pass", "domain": ...}).
+    - "verified" : domaine officiel ET DMARC reussi pour ce domaine ;
+    - "official" : domaine officiel, authentification inconnue ;
+    - "spoofed"  : domaine officiel mais DMARC en echec (usurpation) ;
+    - "unknown"  : tout le reste (domaine inconnu ou sosie, ex. ecobank-securite.com).
+    """
+    if not is_trusted_sender(sender):
+        return "unknown"
+    auth = auth if isinstance(auth, dict) else {}
+    dmarc = str(auth.get("dmarc", "")).lower()
+    auth_domain = str(auth.get("domain", "")).lower().strip()
+    domain = sender_domain(sender)
+    if dmarc == "fail":
+        return "spoofed"
+    if dmarc == "pass" and _same_org(domain, auth_domain):
+        return "verified"
+    return "official"
 
 
 def is_known_scam_scenario(text: str) -> bool:
@@ -500,7 +534,7 @@ class PhishingAnalyzer:
                 break
         return top_terms
 
-    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None):
+    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None, sender_auth=None):
         """url_only=True : le texte fourni est un LIEN BRUT (pas un message),
         par exemple verifie via /check-url ou intercepte au clic par
         l'extension (global-guard.js). Dans ce cas, on n'applique ni les
@@ -527,11 +561,20 @@ class PhishingAnalyzer:
 
             ml_score = None
             ml_words = []
-            # Expediteur connu et aucun indice concret : le vocabulaire seul
-            # ne suffit pas (voir TRUSTED_SENDER_DOMAINS).
-            trusted_quiet = (is_trusted_sender(sender) and not hits and not url_reasons
-                             and not community and not is_known_scam_scenario(text))
-            if self.model is not None and not trusted_quiet:
+            # Expediteur officiel (banque, operateur, grand service) : voir
+            # TRUSTED_SENDER_DOMAINS et sender_trust().
+            trust = sender_trust(sender, sender_auth)
+            strong = bool(url_reasons or community or any(h["key"] == "credentials" for h in hits))
+            relaxed = trust in ("verified", "official") and not strong
+            if relaxed:
+                # Une vraie banque ecrit "si vous n'etes pas a l'origine de
+                # cette operation, appelez immediatement le ..." : ces formules
+                # ne prouvent rien venant d'elle. Le modele statistique non plus.
+                hits = [h for h in hits if h["key"] == "credentials"]
+                rule_score = min(sum(h["weight"] for h in hits) + url_score, 1.0)
+                reasons = [h["reason"] for h in hits] + list(url_reasons)
+
+            if self.model is not None and not relaxed:
                 X = self.vectorizer.transform([text])
                 proba = self.model.predict_proba(X)[0]
                 ml_score = float(proba[1])
@@ -553,8 +596,21 @@ class PhishingAnalyzer:
                         reasons.append(f"Score du modele ML (TF-IDF): {ml_score:.2f}")
             else:
                 final_score = rule_score
-                if trusted_quiet:
-                    reasons.append(f"Expediteur reconnu ({sender_domain(sender)}) et aucun indice concret d'arnaque")
+
+            domain = sender_domain(sender)
+            if relaxed and trust == "verified":
+                reasons.append(f"Expediteur verifie par la messagerie ({domain}) et aucun indice concret d'arnaque")
+            elif relaxed:
+                # Adresse officielle mais authenticite inconnue : jamais plus
+                # que « Prudence ».
+                final_score = min(final_score, 0.45)
+                if is_known_scam_scenario(text):
+                    final_score = max(final_score, 0.35)
+                reasons.append(f"Adresse officielle ({domain}) et aucun indice concret d'arnaque")
+            elif trust == "spoofed":
+                final_score = max(final_score, 0.6)
+                reasons.insert(0, f"Se presente comme {domain}, mais la messagerie n'a pas pu verifier "
+                                  f"cet expediteur (authentification DMARC en echec)")
 
         # Liste noire communautaire (fiches confirmees, voir signalements.py) :
         # un lien, un numero ou un message deja confirme comme arnaque par
