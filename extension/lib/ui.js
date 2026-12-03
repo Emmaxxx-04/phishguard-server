@@ -184,5 +184,21 @@
     return chip;
   }
 
-  root.FishGuardUI = { send, makeBanner, showLinkWarning, makeChip, el };
+  // Origines (https://domaine/) des liens d'un email, sans chemin ni
+  // parametres : un lien de reinitialisation contient souvent un jeton.
+  function linkOrigins(nodes) {
+    const out = new Set();
+    for (const n of nodes) {
+      for (const a of n.querySelectorAll("a[href]")) {
+        try {
+          const u = new URL(a.href);
+          if ((u.protocol === "https:" || u.protocol === "http:") && u.hostname !== location.hostname) out.add(`${u.protocol}//${u.hostname}/`);
+        } catch (e) { /* lien invalide */ }
+        if (out.size >= 30) return Array.from(out);
+      }
+    }
+    return Array.from(out);
+  }
+
+  root.FishGuardUI = { send, makeBanner, showLinkWarning, makeChip, el, linkOrigins };
 })(self);

@@ -7,7 +7,7 @@
 
 (function () {
   "use strict";
-  const { send, makeBanner, showLinkWarning } = self.FishGuardUI;
+  const { send, makeBanner, showLinkWarning, linkOrigins } = self.FishGuardUI;
   const { readSenderAuth } = self.FishGuardGmailAuth;
   const PROCESSED_ATTR = "data-phishguard-processed";
 
@@ -47,7 +47,8 @@
       || msgEl.querySelector("[data-message-id], [data-legacy-message-id]") || msgEl);
     const senderAuth = await readSenderAuth(document, location, idEl);
 
-    const res = await send({ type: "ANALYZE_EMAIL", text: fullText, sender: data.sender, senderAuth });
+    const links = linkOrigins(document.querySelectorAll("div.a3s"));
+    const res = await send({ type: "ANALYZE_EMAIL", text: fullText, sender: data.sender, senderAuth, links });
     if (!res.ok) {
       if (res.reason === "no_api_key" || res.reason === "bad_api_key") {
         console.info("[FishGuard] Connectez l'extension à votre compte (icône FishGuard > Réglages) pour analyser vos emails.");

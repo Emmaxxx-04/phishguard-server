@@ -9,7 +9,7 @@ import unicodedata
 import pickle
 import numpy as np
 
-from urlintel import analyze_urls
+from urlintel import analyze_urls, registrable_domain
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "model.pkl")
 
@@ -450,7 +450,30 @@ def is_trusted_sender(sender) -> bool:
 
 
 def _same_org(a: str, b: str) -> bool:
-    return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
+    if not a or not b or "." not in a or "." not in b:
+        return False
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
+# Messageries grand public : n'importe qui y ouvre une adresse, un DMARC
+# reussi n'y prouve donc rien sur l'identite de l'expediteur.
+FREE_MAIL_PROVIDERS = re.compile(
+    r"(^|\.)(gmail\.com|googlemail\.com|yahoo\.[a-z.]+|ymail\.com|hotmail\.[a-z.]+|outlook\.[a-z.]+|"
+    r"live\.[a-z.]+|msn\.com|icloud\.com|me\.com|mac\.com|aol\.com|gmx\.[a-z.]+|proton\.me|"
+    r"protonmail\.com|pm\.me|yandex\.[a-z.]+|mail\.ru|zoho\.com|zohomail\.com|laposte\.net|"
+    r"orange\.fr|free\.fr|sfr\.fr|tutanota\.com|tuta\.io|mail\.com|email\.com)$")
+
+
+def _clean_sender_domain(domain: str) -> bool:
+    """Le domaine de l'expediteur lui-meme n'a rien de suspect pour l'analyse
+    forensique (pas de sosie de marque, pas de faux site officiel, pas de
+    nom genere ou d'extension a risque)."""
+    score, reasons, _ = analyze_urls(f"https://{domain}/")
+    # Le seul avis faible du modele de domaines (« ressemble a des domaines
+    # de phishing connus ») ne suffit pas a douter d'un expediteur que la
+    # messagerie a authentifie : railway.app, par exemple, le declenche.
+    strong = [r for r in reasons if not r.startswith("Domaine ressemblant a des domaines de phishing connus")]
+    return not strong and score <= 0.15
 
 
 def sender_trust(sender, auth=None) -> str:
@@ -461,19 +484,64 @@ def sender_trust(sender, auth=None) -> str:
     - "verified" : domaine officiel ET DMARC reussi pour ce domaine ;
     - "official" : domaine officiel, authentification inconnue ;
     - "spoofed"  : domaine officiel mais DMARC en echec (usurpation) ;
+    - "authenticated" : autre domaine, DMARC reussi, domaine sans rien de
+      suspect et hors messagerie grand public (Render, Vercel, Stripe...) :
+      l'expediteur est bien celui qu'il dit, reste a juger le contenu ;
     - "unknown"  : tout le reste (domaine inconnu ou sosie, ex. ecobank-securite.com).
     """
-    if not is_trusted_sender(sender):
-        return "unknown"
     auth = auth if isinstance(auth, dict) else {}
     dmarc = str(auth.get("dmarc", "")).lower()
     auth_domain = str(auth.get("domain", "")).lower().strip()
     domain = sender_domain(sender)
+    if not is_trusted_sender(sender):
+        if (dmarc == "pass" and _same_org(domain, auth_domain) and not FREE_MAIL_PROVIDERS.search(domain)
+                and _clean_sender_domain(domain)):
+            return "authenticated"
+        return "unknown"
     if dmarc == "fail":
         return "spoofed"
     if dmarc == "pass" and _same_org(domain, auth_domain):
         return "verified"
     return "official"
+
+
+# Domaines de suivi des plateformes d'envoi d'emails (SendGrid, Amazon SES,
+# HubSpot, Mailchimp...). Presque tous les emails commerciaux font passer
+# leurs liens par eux ; leurs noms generes (u1234567.ct.sendgrid.net) ne
+# disent rien de la destination, on ne les juge donc pas.
+EMAIL_TRACKING_DOMAINS = (
+    "sendgrid.net", "awstrack.me", "hubspotemail.net", "hubspotlinks.com", "hs-sites.com",
+    "list-manage.com", "mailchi.mp", "mcusercontent.com", "mandrillapp.com", "rs6.net",
+    "mailgun.org", "sparkpostmail.com", "exacttarget.com", "createsend.com", "cmail19.com",
+    "cmail20.com", "customeriomail.com", "customer.io", "mjt.lu", "sendibt3.com", "sendibm1.com",
+    "brevo.com", "sendinblue.com", "mailjet.com", "substack.com", "convertkit-mail.com",
+    "klaviyomail.com", "klclick.com", "postmarkapp.com", "mailerlite.com", "mlsend.com",
+    "salesforce.com", "marketo.com", "mktoweb.com", "braze.com", "braze.eu", "iterable.com",
+)
+
+
+def _hidden_links(links):
+    """Adresses des liens du message envoyees par l'extension (origine
+    seulement, sans chemin ni parametres), hors domaines de suivi."""
+    out = []
+    for link in (links or [])[:30]:
+        m = re.fullmatch(r"(https?)://([a-z0-9.-]{1,253})/?", str(link).strip().lower())
+        if not m:
+            continue
+        host = m.group(2)
+        if any(host == d or host.endswith("." + d) for d in EMAIL_TRACKING_DOMAINS):
+            continue
+        out.append(f"{m.group(1)}://{host}/")
+    return list(dict.fromkeys(out))
+
+
+SOFT_FOR_AUTHENTICATED = {"urgency", "greeting", "link", "callback", "fake_official"}
+
+
+def _soft_for_authenticated(hit) -> bool:
+    # "reward" a 0,20 = simple mot ("felicitations", "gagnant") ; a 0,30 =
+    # somme d'argent ou faux sondage, qui reste un schema d'arnaque.
+    return hit["key"] in SOFT_FOR_AUTHENTICATED or (hit["key"] == "reward" and hit["weight"] < 0.3)
 
 
 def is_known_scam_scenario(text: str) -> bool:
@@ -534,7 +602,7 @@ class PhishingAnalyzer:
                 break
         return top_terms
 
-    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None, sender_auth=None):
+    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None, sender_auth=None, links=None):
         """url_only=True : le texte fourni est un LIEN BRUT (pas un message),
         par exemple verifie via /check-url ou intercepte au clic par
         l'extension (global-guard.js). Dans ce cas, on n'applique ni les
@@ -555,7 +623,15 @@ class PhishingAnalyzer:
             rule_score = min(sum(h["weight"] for h in hits), 1.0)
             reasons = [h["reason"] for h in hits]
 
-            url_score, url_reasons, domains = analyze_urls(text)
+            # Les liens caches derriere un bouton (« Vérifier mon compte »)
+            # n'apparaissent pas dans le texte : l'extension les envoie a part.
+            # Ceux qui menent au domaine meme d'un expediteur authentifie
+            # (url6377.updates.claude.com pour Claude) ne sont pas juges.
+            trust = sender_trust(sender, sender_auth)
+            own = registrable_domain(sender_domain(sender)) if trust in ("verified", "authenticated") else None
+            hidden = [l for l in _hidden_links(links)
+                      if not (own and registrable_domain(l.split("/")[2]) == own)]
+            url_score, url_reasons, domains = analyze_urls(text + "\n" + " ".join(hidden))
             rule_score = min(rule_score + url_score, 1.0)
             reasons.extend(url_reasons)
 
@@ -563,14 +639,23 @@ class PhishingAnalyzer:
             ml_words = []
             # Expediteur officiel (banque, operateur, grand service) : voir
             # TRUSTED_SENDER_DOMAINS et sender_trust().
-            trust = sender_trust(sender, sender_auth)
             strong = bool(url_reasons or community or any(h["key"] == "credentials" for h in hits))
-            relaxed = trust in ("verified", "official") and not strong
-            if relaxed:
+            relaxed = trust in ("verified", "official", "authenticated") and not strong
+            if relaxed and trust != "authenticated":
                 # Une vraie banque ecrit "si vous n'etes pas a l'origine de
                 # cette operation, appelez immediatement le ..." : ces formules
                 # ne prouvent rien venant d'elle. Le modele statistique non plus.
                 hits = [h for h in hits if h["key"] == "credentials"]
+                rule_score = min(sum(h["weight"] for h in hits) + url_score, 1.0)
+                reasons = [h["reason"] for h in hits] + list(url_reasons)
+
+            if relaxed and trust == "authenticated":
+                # Expediteur authentifie hors liste officielle : les formules
+                # de service client (urgence, « Cher client », rappeler le
+                # service client, lien vers le compte) ne prouvent rien ; un
+                # schema d'arnaque (emploi, gain chiffre, faux transfert,
+                # facture) compte toujours.
+                hits = [h for h in hits if not _soft_for_authenticated(h)]
                 rule_score = min(sum(h["weight"] for h in hits) + url_score, 1.0)
                 reasons = [h["reason"] for h in hits] + list(url_reasons)
 
@@ -598,7 +683,13 @@ class PhishingAnalyzer:
                 final_score = rule_score
 
             domain = sender_domain(sender)
-            if relaxed and trust == "verified":
+            if relaxed and trust == "authenticated":
+                # Expediteur authentifie mais pas dans la liste officielle :
+                # les formules de service client ne comptent qu'a moitie et
+                # ne depassent jamais « Prudence ».
+                final_score = min(final_score, 0.45)
+                reasons.append(f"Expediteur authentifie par la messagerie ({domain}) et aucun indice concret d'arnaque")
+            elif relaxed and trust == "verified":
                 reasons.append(f"Expediteur verifie par la messagerie ({domain}) et aucun indice concret d'arnaque")
             elif relaxed:
                 # Adresse officielle mais authenticite inconnue : jamais plus
