@@ -9,7 +9,7 @@ import unicodedata
 import pickle
 import numpy as np
 
-from urlintel import analyze_urls
+from urlintel import analyze_urls, registrable_domain
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "model.pkl")
 
@@ -469,7 +469,11 @@ def _clean_sender_domain(domain: str) -> bool:
     forensique (pas de sosie de marque, pas de faux site officiel, pas de
     nom genere ou d'extension a risque)."""
     score, reasons, _ = analyze_urls(f"https://{domain}/")
-    return score == 0 and not reasons
+    # Le seul avis faible du modele de domaines (« ressemble a des domaines
+    # de phishing connus ») ne suffit pas a douter d'un expediteur que la
+    # messagerie a authentifie : railway.app, par exemple, le declenche.
+    strong = [r for r in reasons if not r.startswith("Domaine ressemblant a des domaines de phishing connus")]
+    return not strong and score <= 0.15
 
 
 def sender_trust(sender, auth=None) -> str:
@@ -621,7 +625,13 @@ class PhishingAnalyzer:
 
             # Les liens caches derriere un bouton (« Vérifier mon compte »)
             # n'apparaissent pas dans le texte : l'extension les envoie a part.
-            url_score, url_reasons, domains = analyze_urls(text + "\n" + " ".join(_hidden_links(links)))
+            # Ceux qui menent au domaine meme d'un expediteur authentifie
+            # (url6377.updates.claude.com pour Claude) ne sont pas juges.
+            trust = sender_trust(sender, sender_auth)
+            own = registrable_domain(sender_domain(sender)) if trust in ("verified", "authenticated") else None
+            hidden = [l for l in _hidden_links(links)
+                      if not (own and registrable_domain(l.split("/")[2]) == own)]
+            url_score, url_reasons, domains = analyze_urls(text + "\n" + " ".join(hidden))
             rule_score = min(rule_score + url_score, 1.0)
             reasons.extend(url_reasons)
 
@@ -629,7 +639,6 @@ class PhishingAnalyzer:
             ml_words = []
             # Expediteur officiel (banque, operateur, grand service) : voir
             # TRUSTED_SENDER_DOMAINS et sender_trust().
-            trust = sender_trust(sender, sender_auth)
             strong = bool(url_reasons or community or any(h["key"] == "credentials" for h in hits))
             relaxed = trust in ("verified", "official", "authenticated") and not strong
             if relaxed and trust != "authenticated":

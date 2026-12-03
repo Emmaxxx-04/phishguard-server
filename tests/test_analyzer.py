@@ -219,3 +219,17 @@ def test_liens_caches_reduits_a_leur_origine_hors_domaines_de_suivi():
     from analyzer import _hidden_links
     assert _hidden_links(["https://site.com/", "https://u1.ct.sendgrid.net/", "https://site.com/reset?t=1",
                           "javascript:alert(1)", "https://site.com/"]) == ["https://site.com/"]
+
+
+def test_lien_de_suivi_du_domaine_meme_de_l_expediteur_authentifie_non_juge():
+    r = analyzer.analyze("Une conversation a été partagée avec vous. Ouvrir la conversation.",
+                         channel="email-extension", sender="no-reply@updates.exemple-ia.com",
+                         sender_auth=_auth("updates.exemple-ia.com"),
+                         links=["https://url6377.updates.exemple-ia.com/"])
+    assert r["label"] == "LEGITIME"
+
+
+def test_avis_faible_du_modele_de_domaines_ne_bloque_pas_l_authentification():
+    from analyzer import _clean_sender_domain
+    assert _clean_sender_domain("railway.app")
+    assert not _clean_sender_domain("ecobank-securite.com")
