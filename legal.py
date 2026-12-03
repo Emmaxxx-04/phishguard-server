@@ -94,6 +94,9 @@ def export_user_data(conn, user_id):
     api_keys = conn.execute(
         "SELECT name AS nom, key_prefix AS debut_de_cle, created_at, last_used_at, revoked_at "
         "FROM user_api_keys WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
+    quiz = conn.execute(
+        "SELECT analysis_id, question, correcte, created_at FROM quiz_reponses WHERE user_id = ? ORDER BY id",
+        (user_id,)).fetchall()
     return {
         "export_genere_le": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "compte": dict(user) if user else None,
@@ -103,6 +106,7 @@ def export_user_data(conn, user_id):
         "signalements_liste_noire": [dict(r) for r in blacklist],
         "organisations": [dict(r) for r in orgs],
         "cles_api": [dict(r) for r in api_keys],
+        "reponses_quiz": [dict(r) for r in quiz],
         "note": "Le mot de passe, les cles API (seuls leurs 8 premiers caracteres sont conserves) et le mot de passe de boite mail ne sont pas exportes.",
     }
 
@@ -130,6 +134,7 @@ def delete_user_account(conn, user_id):
     conn.execute("DELETE FROM analyses WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM community_reports WHERE reported_by_user_id = ?", (user_id,))
     conn.execute("DELETE FROM blacklist_reports WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM quiz_reponses WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM mailbox_connections WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM user_api_keys WHERE user_id = ?", (user_id,))

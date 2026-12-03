@@ -235,6 +235,7 @@
 
 </style>
 <script src="{{ url_for('static', filename='js/signaler.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/quiz.js') }}?v=2" defer></script>
 {% include "_theme.html" %}
 </head>
 <body>
@@ -358,6 +359,8 @@
 
     <ul class="reasons" id="reasonsList"></ul>
 
+    <div id="quizBox"></div>
+
     <div id="reportBox"></div>
 
     <div class="vt-section" id="vtSection">
@@ -444,7 +447,7 @@ async function checkUrl(){
     const res = await fetch('/api/analyze', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text: url, channel: 'url-check', sender: 'verificateur-site'})
+      body: JSON.stringify({text: url, channel: 'url-check', sender: 'verificateur-site', quiz: true})
     });
     const data = await res.json();
 
@@ -464,6 +467,7 @@ async function checkUrl(){
       if(r.startsWith('Signalé par la communauté')) li.className = 'community';
       reasonsList.appendChild(li);
     });
+    if(window.FGQuiz) FGQuiz.attach(document.getElementById('quizBox'), data.quiz);
     if(window.FGSignaler){
       FGSignaler.attach(document.getElementById('reportBox'), () => ({type:'lien', valeur:url}), {
         label: data.label === 'LEGITIME' ? 'C’est une arnaque ? Signale ce lien' : 'Signaler ce lien'

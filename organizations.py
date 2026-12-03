@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 
 from plans import PLANS, PLAN_ORDER, DEFAULT_PLAN, get_plan, format_price, format_limit
+from vigilance import classement_organisation
 
 ORG_KEY_PREFIX = "fgo_"
 ROLES = ("owner", "admin", "member")
@@ -249,7 +250,7 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
     def render_console(conn, org, member, tab, **extra):
         plan = get_plan(org["plan"])
         members = conn.execute("""
-            SELECT u.id, u.email, u.display_name, m.role, m.joined_at FROM org_members m
+            SELECT u.id, u.email, u.display_name, m.role, m.joined_at, m.team FROM org_members m
             JOIN users u ON u.id = m.user_id WHERE m.org_id = ?
             ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.joined_at
         """, (org["id"],)).fetchall()
@@ -265,6 +266,9 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
             "SELECT * FROM plan_requests WHERE org_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
             (org["id"],)).fetchone()
         stats = org_threat_stats(conn, org["id"]) if tab == "apercu" else None
+        # Classement de vigilance (voir vigilance.py) ; les noms d'equipe
+        # servent aussi a l'autocompletion de l'onglet Membres.
+        vigilance = classement_organisation(conn, org["id"]) if tab in ("vigilance", "membres") else None
         usage = month_usage(conn, org["id"])
         orgs = user_orgs(conn, session["user_id"])
         conn.close()
@@ -272,7 +276,7 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
             "organization.html", org=org, member=member, tab=tab, plan=plan, plans=PLANS,
             plan_order=PLAN_ORDER, members=members, invitations=invitations, keys=keys,
             active_keys=sum(1 for k in keys if not k["revoked_at"]), usage=usage, stats=stats,
-            pending_request=pending_request, orgs=orgs, role_labels=ROLE_LABELS,
+            pending_request=pending_request, orgs=orgs, vigilance=vigilance, role_labels=ROLE_LABELS,
             format_price=format_price, format_limit=format_limit,
             user_name=session.get("user_name"), **extra,
         )
@@ -317,7 +321,7 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
     @login_required
     def org_console(org_id):
         tab = request.args.get("onglet", "apercu")
-        if tab not in ("apercu", "membres", "cles", "abonnement"):
+        if tab not in ("apercu", "vigilance", "membres", "cles", "abonnement"):
             tab = "apercu"
         conn, org, member = load_org_for(org_id)
         return render_console(conn, org, member, tab)
