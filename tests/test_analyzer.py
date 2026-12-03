@@ -166,3 +166,56 @@ def test_dmarc_d_un_autre_domaine_ne_verifie_pas_l_expediteur():
     assert sender_trust("noreply@ecobank.com", {"dmarc": "pass", "domain": "ecobank.com"}) == "verified"
     assert sender_trust("noreply@ecobank.com", {"dmarc": "pass", "domain": "autre.com"}) == "official"
     assert sender_trust("noreply@ecobank.com", None) == "official"
+
+
+# --- Expediteurs authentifies hors liste officielle (exemples inventes) -----
+
+def _auth(domain):
+    return {"dmarc": "pass", "domain": domain}
+
+
+def test_alerte_technique_d_un_service_authentifie_non_signalee():
+    texte = ("deploy failed for monsite\nWe encountered an error during the deploy process for monsite. "
+             "Your latest changes may not be live. View the logs: https://dashboard.exemple-cloud.com/deploys/1")
+    r = analyzer.analyze(texte, channel="email-extension", sender="no-reply@exemple-cloud.com",
+                         sender_auth=_auth("exemple-cloud.com"),
+                         links=["https://dashboard.exemple-cloud.com/", "https://u1234567.ct.sendgrid.net/"])
+    assert r["label"] == "LEGITIME"
+
+
+def test_formules_de_service_client_d_un_expediteur_authentifie_non_signalees():
+    texte = ("Action requise : vérifiez votre compte\nPour continuer à recevoir des virements, fournissez des "
+             "informations avant le 15 décembre. Si vous n'êtes pas à l'origine de cette demande, contactez "
+             "immédiatement notre service client au 22 21 00 00. https://exemple-paiement.com/compte")
+    r = analyzer.analyze(texte, channel="email-extension", sender="noreply@exemple-paiement.com",
+                         sender_auth=_auth("exemple-paiement.com"))
+    assert r["label"] == "LEGITIME"
+
+
+def test_schema_d_arnaque_d_un_domaine_authentifie_reste_signale():
+    texte = ("Offre d'emploi : travail à domicile, 300 000 F par mois. Payez 5 000 F de frais d'inscription "
+             "par Flooz pour réserver votre place.")
+    r = analyzer.analyze(texte, channel="email-extension", sender="rh@exemple-emplois.com",
+                         sender_auth=_auth("exemple-emplois.com"))
+    assert r["label"] == "SUSPECT"
+
+
+def test_lien_cache_vers_un_faux_site_reste_dangereux():
+    r = analyzer.analyze("Bonjour, votre compte nécessite une mise à jour. Cliquez sur le bouton ci-dessous.",
+                         channel="email-extension", sender="support@exemple-services.com",
+                         sender_auth=_auth("exemple-services.com"), links=["https://flooz-verif.xyz/"])
+    assert r["label"] == "PHISHING"
+
+
+def test_messagerie_grand_public_et_domaine_sosie_jamais_authentifies():
+    from analyzer import sender_trust
+    assert sender_trust("arnaqueur@gmail.com", _auth("gmail.com")) == "unknown"
+    assert sender_trust("x@ecobank-securite.com", _auth("ecobank-securite.com")) == "unknown"
+    assert sender_trust("x@exemple-cloud.com", _auth("exemple-cloud.com")) == "authenticated"
+    assert sender_trust("x@exemple-cloud.com", _auth("com")) == "unknown"
+
+
+def test_liens_caches_reduits_a_leur_origine_hors_domaines_de_suivi():
+    from analyzer import _hidden_links
+    assert _hidden_links(["https://site.com/", "https://u1.ct.sendgrid.net/", "https://site.com/reset?t=1",
+                          "javascript:alert(1)", "https://site.com/"]) == ["https://site.com/"]

@@ -1962,6 +1962,8 @@ def api_analyze():
     # Resultat d'authentification de l'expediteur lu par l'extension Gmail
     # (DMARC, domaine) : jamais le message brut.
     sender_auth = data.get("sender_auth") if isinstance(data.get("sender_auth"), dict) else None
+    # Liens caches derriere les boutons d'un email (origines seulement).
+    links = data.get("links") if isinstance(data.get("links"), list) else None
 
     if not text.strip():
         return jsonify({"error": "texte vide"}), 400
@@ -1983,7 +1985,7 @@ def api_analyze():
     except Exception as e:
         print(f"[LISTE NOIRE] Consultation impossible: {type(e).__name__}", flush=True)
 
-    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community, sender=sender, sender_auth=sender_auth)
+    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community, sender=sender, sender_auth=sender_auth, links=links)
     if community:
         result["reasons"].insert(0, raison_communaute(community))
     result["community"] = community

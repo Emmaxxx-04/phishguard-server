@@ -140,9 +140,15 @@ function cleanSenderAuth(a) {
   return { dmarc, domain };
 }
 
-async function analyzeEmail(text, sender, senderAuth) {
+function cleanLinks(links) {
+  if (!Array.isArray(links)) return undefined;
+  return links.filter((l) => typeof l === "string" && /^https?:\/\/[a-z0-9.-]{1,253}\/$/i.test(l)).slice(0, 30);
+}
+
+async function analyzeEmail(text, sender, senderAuth, links) {
   const r = await apiPost("/api/analyze", {
     text, channel: "email-extension", sender: sender || "inconnu", sender_auth: cleanSenderAuth(senderAuth),
+    links: cleanLinks(links),
   });
   if (!r.ok) return r;
   const slim = slimResult(r.result);
@@ -266,7 +272,7 @@ async function getStatus(tab) {
 // ---------------------------------------------------------------------------
 const HANDLERS = {
   ANALYZE_LINK: (m, sender) => analyzeLink(m.url, sender.tab ? safeHost(sender.tab.url) : null),
-  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender, m.senderAuth),
+  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender, m.senderAuth, m.links),
   ANALYZE_PAGE: (m, sender) => analyzePage(m.page, sender.tab),
   FETCH_MY_KEY: () => fetchMyKey(),
   GET_STATUS: (m) => getStatus(m.tab),
