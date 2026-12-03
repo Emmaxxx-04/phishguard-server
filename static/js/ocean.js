@@ -252,7 +252,7 @@
         h.minuteur -= dt;
         if(h.minuteur <= 0){
           var c = choisirCible();
-          if(!c){ h.minuteur = 2; return; }
+          if(!c){ h.minuteur = 1; return; }
           lancer(c);
         }
         return;
@@ -328,7 +328,7 @@
             poissons.splice(poissons.indexOf(h.cible), 1);
             setTimeout(function(){ poissons.push(poisson(true)); }, rnd(1500, 4000));
           }
-          h.cible = null; h.vit = 0; h.etat = 'attente'; h.minuteur = rnd(7, 13);
+          h.cible = null; h.vit = 0; h.etat = 'attente'; h.minuteur = rnd(3, 5);
           return;
         }
       }
