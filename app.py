@@ -1980,7 +1980,7 @@ def api_analyze():
     except Exception as e:
         print(f"[LISTE NOIRE] Consultation impossible: {type(e).__name__}", flush=True)
 
-    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community)
+    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community, sender=sender)
     if community:
         result["reasons"].insert(0, raison_communaute(community))
     result["community"] = community

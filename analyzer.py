@@ -414,6 +414,34 @@ def explain_message(text, hits, url_reasons, domains, ml_words, label, community
     return indicators, _segments(text, marks), ADVICE[label]
 
 
+# Expediteurs de services connus qui envoient des notifications automatiques
+# (souvenirs OneDrive, alertes de connexion Google, recus Apple...). Leur
+# vocabulaire marketing ("vos souvenirs de ce jour", "mettez a jour vos
+# preferences") ressemble a celui des arnaques pour le modele statistique,
+# entraine surtout sur des SMS. Pour ces expediteurs, le modele seul ne
+# suffit plus a alerter : il faut un indice concret (regle, lien douteux,
+# liste noire). Une usurpation qui demande un mot de passe ou pointe vers un
+# faux site reste donc detectee. Jamais de messagerie grand public ici
+# (gmail.com, outlook.com, live.com, yahoo.com, icloud.com...) : n'importe
+# qui peut y ouvrir une adresse.
+TRUSTED_SENDER_DOMAINS = {
+    "onedrive.com", "microsoft.com", "office.com", "office365.com", "microsoftonline.com",
+    "google.com", "youtube.com", "apple.com", "linkedin.com", "github.com",
+    "facebookmail.com", "amazon.com", "amazon.fr", "paypal.com", "paypal.fr",
+    "netflix.com", "spotify.com", "dropbox.com", "zoom.us", "slack.com",
+}
+
+
+def sender_domain(sender) -> str:
+    m = re.search(r"@([a-z0-9.-]+\.[a-z]{2,})>?\s*$", (sender or "").strip().lower())
+    return m.group(1) if m else ""
+
+
+def is_trusted_sender(sender) -> bool:
+    d = sender_domain(sender)
+    return bool(d) and any(d == t or d.endswith("." + t) for t in TRUSTED_SENDER_DOMAINS)
+
+
 def is_known_scam_scenario(text: str) -> bool:
     t = normalize_text(text)
     if re.search(r"par erreur|by mistake|wrongly|in error|erreur de (transfert|depot)", t) and \
@@ -465,14 +493,14 @@ class PhishingAnalyzer:
             if weight <= 0:
                 continue
             words_in_term = term.split()
-            if all(w in self.FRENCH_STOPWORDS or len(w) <= 2 for w in words_in_term):
+            if all(w in self.FRENCH_STOPWORDS or w in ML_EXTRA_STOPWORDS or len(w) <= 2 for w in words_in_term):
                 continue
             top_terms.append(term)
             if len(top_terms) == top_n:
                 break
         return top_terms
 
-    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None):
+    def analyze(self, text: str, channel: str = "email", url_only: bool = False, community=None, sender=None):
         """url_only=True : le texte fourni est un LIEN BRUT (pas un message),
         par exemple verifie via /check-url ou intercepte au clic par
         l'extension (global-guard.js). Dans ce cas, on n'applique ni les
@@ -499,7 +527,11 @@ class PhishingAnalyzer:
 
             ml_score = None
             ml_words = []
-            if self.model is not None:
+            # Expediteur connu et aucun indice concret : le vocabulaire seul
+            # ne suffit pas (voir TRUSTED_SENDER_DOMAINS).
+            trusted_quiet = (is_trusted_sender(sender) and not hits and not url_reasons
+                             and not community and not is_known_scam_scenario(text))
+            if self.model is not None and not trusted_quiet:
                 X = self.vectorizer.transform([text])
                 proba = self.model.predict_proba(X)[0]
                 ml_score = float(proba[1])
@@ -521,6 +553,8 @@ class PhishingAnalyzer:
                         reasons.append(f"Score du modele ML (TF-IDF): {ml_score:.2f}")
             else:
                 final_score = rule_score
+                if trusted_quiet:
+                    reasons.append(f"Expediteur reconnu ({sender_domain(sender)}) et aucun indice concret d'arnaque")
 
         # Liste noire communautaire (fiches confirmees, voir signalements.py) :
         # un lien, un numero ou un message deja confirme comme arnaque par

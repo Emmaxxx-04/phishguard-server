@@ -89,3 +89,32 @@ def test_explication_ml_lisible():
     r = analyzer.analyze("Envoyez votre code secret Flooz maintenant pour recevoir votre gain de 500000 FCFA", channel="sms")
     ml = [x for x in r["reasons"] if x.startswith("Modele ML")]
     assert ml and "w__" not in ml[0] and "c__" not in ml[0]
+
+
+SOUVENIRS_ONEDRIVE = (
+    "Vos souvenirs de ce jour\nnovembre 16\nAu fil des années\nIl y a 2 ans\nAfficher les photos\n"
+    "Revivez vos meilleurs moments de ce jour.\nVous recevez cet e-mail car vous avez activé les souvenirs "
+    "dans OneDrive. Pour ne plus recevoir ces e-mails, mettez à jour vos paramètres de notification.\n"
+    "Microsoft Corporation, One Microsoft Way, Redmond, WA 98052"
+)
+
+
+def test_notification_onedrive_d_un_expediteur_connu_non_signalee():
+    r = analyzer.analyze(SOUVENIRS_ONEDRIVE, channel="email-extension", sender="photos@onedrive.com")
+    assert r["label"] == "LEGITIME"
+
+
+def test_expediteur_connu_ne_sauve_pas_une_usurpation():
+    r = analyzer.analyze(
+        "Votre compte Microsoft sera suspendu. Confirmez votre mot de passe sur http://micros0ft-verif.xyz/login",
+        channel="email-extension", sender="security@microsoft.com",
+    )
+    assert r["label"] == "PHISHING"
+
+
+def test_messagerie_grand_public_et_faux_sous_domaine_non_reconnus():
+    from analyzer import is_trusted_sender
+    assert is_trusted_sender("OneDrive <photos@onedrive.com>")
+    assert not is_trusted_sender("quelquun@gmail.com")
+    assert not is_trusted_sender("photos@onedrive.com.evil.tk")
+    assert not is_trusted_sender("inconnu")

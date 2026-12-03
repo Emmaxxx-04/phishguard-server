@@ -1,6 +1,6 @@
 # Extension FishGuard (Chrome, Manifest V3)
 
-Version 1.2.0.
+Version 1.3.0.
 
 ## Ce qu'elle protège
 
@@ -9,7 +9,7 @@ Version 1.2.0.
 | Tous les sites | Vérifie chaque lien externe au clic, bloque si dangereux | L'adresse du lien, sans `?paramètres` ni `#ancre` |
 | Tous les sites | Repère localement les pages de phishing (champ mot de passe/OTP/carte, demande de code PIN, urgence...) | Rien pour une page ordinaire. Pour une page à risque : son adresse sans paramètres et des codes de signaux, jamais son texte |
 | WhatsApp Web, Telegram Web, Messenger | Analyse chaque message **sur l'appareil**, pastille « FishGuard : SUSPECT/PHISHING », liens protégés | Rien pour les messages. L'adresse des liens d'un message suspect uniquement |
-| Gmail, Outlook Web | Analyse complète de l'email ouvert (règles + liens + modèle ML), bandeau de risque | Sujet et corps de l'email ouvert |
+| Gmail, Outlook Web | Analyse complète de l'email ouvert (règles + liens + modèle ML), fine barre « Prudence » ou « Dangereux » (détail sous « Pourquoi ? »), pastille verte si rien à signaler | Sujet et corps de l'email ouvert |
 
 Au-delà de 85 % de risque, l'onglet est fermé, remplacé par une page d'avertissement, et les cookies du site sont effacés.
 
