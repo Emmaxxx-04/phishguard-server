@@ -233,3 +233,13 @@ def test_avis_faible_du_modele_de_domaines_ne_bloque_pas_l_authentification():
     from analyzer import _clean_sender_domain
     assert _clean_sender_domain("railway.app")
     assert not _clean_sender_domain("ecobank-securite.com")
+
+
+def test_sous_domaine_de_suivi_esp_pas_juge_aleatoire():
+    """url1234.exemple.com (lien de suivi SendGrid) n'est pas un nom genere
+    au hasard ; un vrai nom aleatoire derriere reste signale."""
+    from urlintel import analyze_urls
+    score, reasons, _ = analyze_urls("https://url1234.render.com/")
+    assert not any("aleatoirement" in r for r in reasons)
+    _, reasons, _ = analyze_urls("https://url1234.xkqzwv.com/")
+    assert any("aleatoirement" in r for r in reasons)
