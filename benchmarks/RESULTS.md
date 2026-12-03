@@ -1,4 +1,39 @@
-# Résultats de détection — décembre 2026 (v3)
+# Résultats de détection
+
+Mesurés avec `python benchmarks/evaluate.py`. « Détecté » = classé SUSPECT ou PHISHING.
+
+## v3.1 (3 décembre 2026) : imitations ouest-africaines et faux positifs des labos
+
+Nouveau banc d'essai `benchmarks/westafrica_domains.csv` (`build_westafrica_benchmark.py`) : les faux domaines sont générés par **dnstwist**, un outil indépendant de FishGuard, à partir des vrais domaines de 19 marques et services de la région (TMoney, Flooz, Togocom, Moov Africa, Ecobank, Orabank, UBA, Wave, Orange CI, MTN CM, CNSS, OTR, CEET, Service public, Novissi, BCEAO, République togolaise, Jumia, Gozem).
+
+| Catégorie | Domaines | Avant | Après |
+|---|---|---|---|
+| Faux domaines **réels** relevés au Cameroun (faux ministère, faux bit.ly, faux placement) | 7 | 1 détecté (14 %) | **4 détectés (57 %)** |
+| Fautes de frappe (`tmonay.tg`, `cnsr.tg`, `otr7.tg`) | 228 | 31,6 % | **90,4 %** |
+| Nom + mot d'appât (`tmoney-bonus.com`, `ceettg.tg`, `mtn-momo.cm`) | 228 | 35,1 % | **100 %** |
+| Lettres d'un autre alphabet (punycode) | 38 | 100 % | 100 % |
+| **Fausses alertes** : sites officiels de la région et leurs sous-domaines | 118 | 3,4 % | **0 %** |
+| **Fausses alertes** : labos de formation (PortSwigger, TryHackMe, Fortinet, Hack The Box, Hackviser, Root-Me) | 67 | 67,2 % | **0 %** |
+
+Sur les bancs généraux, rien ne se dégrade : 19 878 domaines v3 (rappel 70,3 % → 70,4 %, fausses alertes 0,8 % → 0,7 %), jeu v2 (73,0 % → 73,1 %, 0,6 % → 0,6 %), petits sites inconnus (1,3 % → 1,2 %), messages inchangés (F1 0,96). Sur **37 700 domaines légitimes** contrôlés un par un (tests v2 et v3, validation, 10 000 petits sites), **aucune nouvelle fausse alerte** et 38 fausses alertes en moins.
+
+Ce qui a changé (`urlintel.py`) :
+- **imitations de marques** : tirets et chiffres déguisés neutralisés (`t-money-tg.com`, `t0gocom.tg`) ; nouvelles marques (Yas, Mixx, MTN, MoMo, Orange Money, Wave, CNSS, CEET, TdE, Novissi, BCEAO, Jumia, Gozem…) ; un nom court (`mtn`, `otr`, `cnss`) n'est reconnu que collé ou associé à un mot d'appât (`promo`, `bonus`, `tg`, `money`…), ou comme faute de frappe sous l'extension nationale (`.tg`, `.cm`…) ;
+- **sites officiels régionaux reconnus** : `orange.ci`, `moov-africa.bj`, `mtn.com.gh`… ne sont plus pris pour des imitations ;
+- **mots ordinaires protégés** : `emoney`, `changemoney`, `mtv.fr`, `orange-business.com` ne sont plus confondus avec une marque ;
+- **faux sites gouvernementaux** : « gouv », « gov », « ministere » dans un nom hors des extensions réservées (`min-midt-gov.net`, `service-public-gouv-tg.com`) ou extension déformée (`novissi.gouf.tg`) ;
+- **faux raccourcisseurs** : `bit-ely.com` imite bit.ly ;
+- **identifiants techniques ignorés** : un sous-domaine généré par une machine (32 caractères hexadécimaux, adresse IP écrite avec des tirets) n'est plus jugé ; seul le reste du nom compte. Ce n'est pas une liste blanche : `10-10-1-1.tmoney-bonus-verif.com` reste signalé, et les hébergeurs gratuits (`pub-<hex>.r2.dev`) sont toujours jugés en entier.
+
+Limites :
+- les faux domaines sont générés : ils mesurent la protection des marques **connues** de FishGuard. Une marque absente de la liste n'est protégée que par le modèle général ;
+- 3 des 7 faux domaines réels restent non détectés : `minmidtcm.com`, `minmidtcam.com`, `ministryofminescm.com` (abréviation d'un ministère camerounais, sans mot « gouv ») ;
+- les fautes de frappe sur `wave.com` ne sont pas signalées (`waver.com`, `wava.com` sont de vrais mots) ;
+- les fausses alertes de la région ont été vérifiées sur 118 adresses officielles seulement.
+
+---
+
+## v3 (1er décembre 2026)
 
 Mesurés avec `python benchmarks/evaluate.py` sur des données **jamais vues à l'entraînement** (split `test`).
 « Détecté » = classé SUSPECT ou PHISHING. « Avant » = version v2 de novembre 2026 (PR #3), mesurée sur exactement les mêmes données.

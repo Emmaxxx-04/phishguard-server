@@ -32,3 +32,11 @@ Non utilisée : le flux communautaire OpenPhish, réservé à un usage non comme
 
 ## `../benchmarks/url_benchmark.csv`
 Jeu v2 (novembre 2026), conservé pour comparer avant/après. Construit par `benchmarks/build_url_benchmark.py` à partir de Phishing.Database, de la liste Mozilla et de la liste locale.
+
+## `../benchmarks/westafrica_domains.csv`
+Construit par `benchmarks/build_westafrica_benchmark.py` (décembre 2026) :
+
+- faux domaines générés par **dnstwist** (licence Apache 2.0, https://github.com/elceef/dnstwist) à partir des domaines officiels de 19 marques et services d'Afrique de l'Ouest, en écartant tout domaine présent dans les listes Umbrella et Mozilla ;
+- 7 faux domaines réels relevés dans **Stop Arnaque 237** (CC BY 4.0), fichiers `details/public_alerts.csv` et `details/reports.csv` ;
+- 59 domaines officiels de la région (banques, opérateurs, administrations, médias, universités) et leurs sous-domaines, listés à la main ;
+- adresses de labos de formation en cybersécurité, au format réel des plateformes, avec des identifiants aléatoires.
