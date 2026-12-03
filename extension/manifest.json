@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FishGuard",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Protection anti-phishing et anti-arnaques Mobile Money : liens, sites, Gmail, Outlook, WhatsApp, Telegram et Messenger.",
   "minimum_chrome_version": "110",
   "icons": {
@@ -27,7 +27,7 @@
   "content_scripts": [
     {
       "matches": ["https://mail.google.com/*"],
-      "js": ["lib/rules.js", "lib/ui.js", "content.js"],
+      "js": ["lib/rules.js", "lib/ui.js", "lib/gmail-auth.js", "content.js"],
       "css": ["style.css"],
       "run_at": "document_idle"
     },
