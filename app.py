@@ -796,6 +796,10 @@ def get_active_campaigns():
     # necessaire pour dessiner le graphe de campagne cote frontend).
     by_domain = {}
     for r in raw_rows:
+        # Les domaines ajoutes a la liste blanche apres coup (ex: labos de
+        # formation) restent en base mais ne sont plus montres comme campagnes.
+        if is_allowlisted_domain(r["domain"]):
+            continue
         d = by_domain.setdefault(r["domain"], {"senders": set(), "occurrences": 0, "timestamps": []})
         d["senders"].add(r["sender"])
         d["occurrences"] += 1

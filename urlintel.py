@@ -169,6 +169,10 @@ ALLOWLIST_DOMAINS = {
     "togocom.tg", "ecobank.com", "ubagroup.com", "uba.tg", "tmoney.tg",
     "flooz.tg", "moov-africa.tg", "brvm.org", "orabank.net", "yahoo.com",
     "outlook.com", "chatgpt.com", "openai.com", "anthropic.com", "claude.ai",
+    # Plateformes de formation en cybersecurite : leurs labos envoient des
+    # liens aux noms generes (ex: 192-168-2-2--14002--...fra.labs.training.
+    # fortinet.com) qui ressemblent a du phishing mais n'en sont pas.
+    "fortinet.com", "hackviser.com",
 }
 
 
