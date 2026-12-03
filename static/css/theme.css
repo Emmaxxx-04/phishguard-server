@@ -470,3 +470,40 @@ html[data-palette] .welcome-title, html[data-palette] .sidebar-brand-text{font-f
    qu'ils restent devant les poissons et les algues. */
 html[data-palette="glacier"] :is(h1, h2, h3, p, li, .intro, .lp-chiffre, .lp-note){
   text-shadow:0 0 2px rgba(240,248,252,.95), 0 0 14px rgba(240,248,252,.9), 0 0 28px rgba(240,248,252,.6)}
+
+/* =====================================================================
+   Marque : le bouclier dans une tuile arrondie, nom en grand a cote,
+   "Guard" dans la couleur d'accent, slogan en dessous.
+   static/img/logo-marque.png = logo recadre au carre (logo.png a de
+   grandes marges transparentes, d'ou le bouclier minuscule avant).
+   ===================================================================== */
+:is(.lp-logo, .sidebar-brand, .brand) > img, .fg-marque-mobile, .logo-row img{
+  box-sizing:border-box; object-fit:contain; flex:0 0 auto;
+  width:48px !important; height:48px !important; padding:6px; border-radius:12px;
+  background:var(--surface) !important; border:1px solid var(--line-2);
+  box-shadow:0 6px 18px -12px color-mix(in srgb, var(--accent-2) 70%, transparent) !important; filter:none !important}
+.logo-row img{width:64px !important; height:64px !important; padding:8px; border-radius:16px}
+.sidebar-brand{gap:12px !important; align-items:center !important}
+.sidebar.collapsed .sidebar-brand{justify-content:center}
+.sidebar.collapsed .sidebar-brand > img{width:42px !important; height:42px !important; padding:5px}
+.fg-marque-mobile{width:38px !important; height:38px !important; padding:4px; border-radius:10px}
+
+.lp-logo{gap:12px !important}
+.fg-marque-nom{display:flex; flex-direction:column; line-height:1.05}
+.fg-marque-titre{font-size:23px; font-weight:700; letter-spacing:-.02em}
+.fg-marque-titre b, .sidebar-brand .word-guard, .top-bar .word-guard, .brand .w-guard, .brand-name span{
+  color:var(--accent) !important; -webkit-text-fill-color:currentColor !important; font-weight:700}
+html[data-theme="light"] :is(.fg-marque-titre b, .sidebar-brand .word-guard, .top-bar .word-guard, .brand .w-guard, .brand-name span){color:var(--accent-2) !important}
+.sidebar-brand .sidebar-brand-text{display:flex !important; flex-wrap:wrap; align-items:baseline; font-size:21px !important; line-height:1.1 !important; overflow:visible !important}
+.top-bar .sidebar-brand-text{font-size:19px !important; font-weight:700}
+.fg-slogan{flex-basis:100%; display:block; margin-top:3px; font-size:11.5px; font-weight:500; letter-spacing:0;
+  color:var(--muted-dim); white-space:nowrap; font-family:var(--f-body)}
+.brand .brand-text, .brand .brand-name{font-size:20px !important}
+@media (max-width:420px){
+  .lp-logo > img{width:42px !important; height:42px !important; padding:5px}
+  .fg-marque-titre{font-size:20px}
+  .lp-top .fg-slogan{display:none}
+}
+.top-bar{align-items:center !important}
+.top-bar > *{margin-top:0 !important; margin-bottom:0 !important}
+.sidebar .fg-slogan{font-size:10.5px}
