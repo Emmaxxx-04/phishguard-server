@@ -1102,6 +1102,12 @@ def logout_everywhere():
     return redirect(url_for("login_page"))
 
 
+@app.route("/favicon.ico")
+def favicon():
+    # Les navigateurs demandent /favicon.ico meme sans <link rel="icon">.
+    return app.send_static_file("img/favicon.ico")
+
+
 @app.route("/")
 def dashboard():
     # Visiteur non connecte : vitrine publique au lieu d'une redirection
