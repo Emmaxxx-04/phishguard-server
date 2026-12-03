@@ -50,8 +50,78 @@ html.fg-motion .lp-btn:not(.sec):active{transform:scale(.96) !important}
 
 /* ---------- Menu lateral ---------- */
 html.fg-motion .nav-link{transition:background-color .15s, color .15s, padding-left .25s var(--fg-doux) !important}
-html.fg-motion .nav-link svg{transition:transform .3s var(--fg-ressort), opacity .15s !important}
-html.fg-motion .nav-link:hover svg{transform:translateX(2px) scale(1.12) !important; opacity:1}
+/* Icones du menu : chacune son geste, au survol et (rejoue de temps en
+   temps par motion.js, classe fg-joue) sur la page ouverte. */
+html.fg-motion .nav-link svg{overflow:visible; transition:opacity .15s !important}
+html.fg-motion .nav-link svg *{transform-box:fill-box; transform-origin:center}
+html.fg-motion .nav-link:is(:hover, .fg-joue) svg{opacity:1}
+html.fg-motion .nav-link:is(:hover, .fg-joue) svg, html.fg-motion .nav-link:is(:hover, .fg-joue) svg *{animation-duration:.8s; animation-timing-function:var(--fg-doux); animation-fill-mode:both}
+
+/* Dashboard : les tuiles se posent l'une apres l'autre. */
+@keyframes fg-i-tuile{0%{transform:scale(.4); opacity:.2}60%{transform:scale(1.12)}100%{transform:none; opacity:1}}
+html.fg-motion .nav-link[href="/"]:is(:hover, .fg-joue) rect{animation-name:fg-i-tuile; animation-duration:.5s}
+html.fg-motion .nav-link[href="/"]:is(:hover, .fg-joue) rect:nth-child(2){animation-delay:.08s}
+html.fg-motion .nav-link[href="/"]:is(:hover, .fg-joue) rect:nth-child(4){animation-delay:.16s}
+html.fg-motion .nav-link[href="/"]:is(:hover, .fg-joue) rect:nth-child(3){animation-delay:.24s}
+
+/* Statistiques : les barres montent. */
+@keyframes fg-i-barre{0%{transform:scaleY(.15)}70%{transform:scaleY(1.1)}100%{transform:none}}
+html.fg-motion .nav-link[href^="/statistiques"] svg line{transform-origin:bottom}
+html.fg-motion .nav-link[href^="/statistiques"]:is(:hover, .fg-joue) line{animation-name:fg-i-barre; animation-duration:.6s}
+html.fg-motion .nav-link[href^="/statistiques"]:is(:hover, .fg-joue) line:nth-child(2){animation-delay:.08s}
+html.fg-motion .nav-link[href^="/statistiques"]:is(:hover, .fg-joue) line:nth-child(3){animation-delay:.16s}
+html.fg-motion .nav-link[href^="/statistiques"]:is(:hover, .fg-joue) line:nth-child(4){animation-delay:.24s}
+
+/* Verifier un message : la bulle tangue, les lignes s'ecrivent. */
+@keyframes fg-i-bulle{0%,100%{transform:none}30%{transform:rotate(-10deg) scale(1.05)}65%{transform:rotate(5deg)}}
+@keyframes fg-i-ecrit{0%{transform:scaleX(0)}100%{transform:none}}
+html.fg-motion .nav-link[href^="/check-message"] svg line{transform-origin:left}
+html.fg-motion .nav-link[href^="/check-message"]:is(:hover, .fg-joue) path{animation-name:fg-i-bulle}
+html.fg-motion .nav-link[href^="/check-message"]:is(:hover, .fg-joue) line{animation-name:fg-i-ecrit; animation-duration:.4s; animation-delay:.2s}
+html.fg-motion .nav-link[href^="/check-message"]:is(:hover, .fg-joue) line:last-child{animation-delay:.38s}
+
+/* Verifier un site : la loupe balaie. */
+@keyframes fg-i-loupe{0%,100%{transform:none}25%{transform:translate(-2.5px,-1px) rotate(-8deg)}60%{transform:translate(2.5px,1px) rotate(6deg)}}
+html.fg-motion .nav-link[href^="/check-url"]:is(:hover, .fg-joue) svg{animation-name:fg-i-loupe; animation-duration:.9s}
+
+/* Verifier un QR code : les carres clignotent comme a la lecture. */
+@keyframes fg-i-scan{0%,100%{opacity:1}40%{opacity:.15}}
+html.fg-motion .nav-link[href^="/check-qr"]:is(:hover, .fg-joue) svg > *{animation-name:fg-i-scan; animation-duration:.5s}
+html.fg-motion .nav-link[href^="/check-qr"]:is(:hover, .fg-joue) svg > :nth-child(2){animation-delay:.08s}
+html.fg-motion .nav-link[href^="/check-qr"]:is(:hover, .fg-joue) svg > :nth-child(3){animation-delay:.16s}
+html.fg-motion .nav-link[href^="/check-qr"]:is(:hover, .fg-joue) svg > :nth-child(n+4){animation-delay:.24s}
+
+/* Security Check-up : le bouclier bat, la coche se trace. */
+@keyframes fg-i-bat{0%,100%{transform:none}30%{transform:scale(1.16)}55%{transform:scale(.96)}}
+@keyframes fg-i-coche{from{stroke-dashoffset:12}to{stroke-dashoffset:0}}
+html.fg-motion .nav-link[href^="/security-checkup"]:is(:hover, .fg-joue) path{animation-name:fg-i-bat}
+html.fg-motion .nav-link[href^="/security-checkup"]:is(:hover, .fg-joue) polyline{stroke-dasharray:12; animation-name:fg-i-coche; animation-duration:.45s; animation-delay:.3s}
+
+/* Signaler une arnaque : le drapeau flotte. */
+@keyframes fg-i-drapeau{0%,100%{transform:none}25%{transform:skewY(-9deg) scaleX(.9)}50%{transform:skewY(6deg)}75%{transform:skewY(-4deg) scaleX(.95)}}
+html.fg-motion .nav-link[href^="/signaler"] svg path:last-child{transform-origin:left}
+html.fg-motion .nav-link[href^="/signaler"]:is(:hover, .fg-joue) path:last-child{animation-name:fg-i-drapeau; animation-duration:1s; animation-timing-function:ease-in-out}
+
+/* Entreprise : les fenetres s'allument. */
+@keyframes fg-i-fenetre{0%{opacity:0}100%{opacity:1}}
+html.fg-motion .nav-link[href^="/entreprise"]:is(:hover, .fg-joue) line{animation-name:fg-i-fenetre; animation-duration:.25s}
+html.fg-motion .nav-link[href^="/entreprise"]:is(:hover, .fg-joue) line:nth-of-type(2){animation-delay:.12s}
+html.fg-motion .nav-link[href^="/entreprise"]:is(:hover, .fg-joue) line:nth-of-type(3){animation-delay:.24s}
+html.fg-motion .nav-link[href^="/entreprise"]:is(:hover, .fg-joue) line:nth-of-type(4){animation-delay:.36s}
+html.fg-motion .nav-link[href^="/entreprise"]:is(:hover, .fg-joue) path{animation-name:fg-i-tuile; animation-duration:.4s; animation-delay:.4s}
+
+/* Parametres : l'engrenage tourne. */
+@keyframes fg-i-engrenage{from{transform:rotate(0)}to{transform:rotate(180deg)}}
+html.fg-motion .nav-link[href^="/settings"]:is(:hover, .fg-joue) svg{animation-name:fg-i-engrenage; animation-duration:.9s; animation-timing-function:var(--fg-ressort)}
+
+/* Nous contacter : l'enveloppe s'ouvre. */
+@keyframes fg-i-rabat{0%,100%{transform:none}45%,60%{transform:scaleY(-1) translateY(2px)}}
+html.fg-motion .nav-link[href^="/contact"] svg path:nth-child(2){transform-origin:top}
+html.fg-motion .nav-link[href^="/contact"]:is(:hover, .fg-joue) path:nth-child(2){animation-name:fg-i-rabat; animation-duration:1s}
+
+/* Deconnexion : la fleche sort. */
+@keyframes fg-i-sortie{0%,100%{transform:none}45%{transform:translateX(3px)}}
+html.fg-motion .nav-btn-logout:hover svg :is(polyline, line){animation:fg-i-sortie .6s var(--fg-doux)}
 html.fg-motion .nav-link.active{animation:fg-barre .45s var(--fg-doux) both}
 @keyframes fg-barre{from{box-shadow:inset 0 0 0 var(--accent)}to{box-shadow:inset 2px 0 0 var(--accent)}}
 /* Menu mobile : les liens arrivent l'un apres l'autre. */

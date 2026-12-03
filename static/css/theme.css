@@ -99,7 +99,7 @@ input:not([type=checkbox]):not([type=radio]):focus, textarea:focus, select:focus
 .nav-link{border:0 !important; border-radius:var(--radius-sm) !important; color:var(--muted) !important; font-weight:500;
   transition:background-color .15s, color .15s !important}
 .nav-link:hover{background:var(--surface-2) !important; color:var(--text) !important; transform:none !important}
-.nav-link:hover svg{transform:none !important; animation:none !important; color:inherit !important}
+.nav-link:hover svg{color:inherit !important}
 .nav-link.active{background:var(--surface-2) !important; color:var(--text) !important; font-weight:600;
   box-shadow:inset 2px 0 0 var(--accent) !important}
 .nav-link.active::after{content:none !important}

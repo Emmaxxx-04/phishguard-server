@@ -143,6 +143,17 @@
     sb.querySelectorAll('.nav-link').forEach(function(a, i){ a.style.setProperty('--fg-i', i); });
   });
 
+  /* ---------- Icone de la page ouverte : son geste, puis de temps en temps ---------- */
+  document.querySelectorAll('.sidebar .nav-link.active').forEach(function(a){
+    function jouer(){
+      if(document.hidden || a.matches(':hover')) return;
+      a.classList.remove('fg-joue'); void a.offsetWidth; a.classList.add('fg-joue');
+      setTimeout(function(){ a.classList.remove('fg-joue'); }, 1500);
+    }
+    setTimeout(jouer, 600);
+    setInterval(jouer, 7000);
+  });
+
   /* ---------- Exemple de l'accueil : le score defile a chaque onglet ---------- */
   var demoScore = document.getElementById('demoScore');
   if(demoScore && 'MutationObserver' in window){
