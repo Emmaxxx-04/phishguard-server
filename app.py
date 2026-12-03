@@ -1107,6 +1107,34 @@ def dashboard():
     return render_template("dashboard.html", user_name=session.get("user_name"))
 
 
+@app.route("/statistiques")
+@login_required
+def statistiques():
+    """Analyse detaillee : graphiques par periode, separee de l'accueil."""
+    return render_template("dashboard.html", user_name=session.get("user_name"), page="stats")
+
+
+PERIODES_STATS = (7, 30, 90)
+
+
+def _periode_demandee():
+    """Nombre de jours demande via ?days= (7, 30 ou 90), ou None pour
+    tout l'historique. Toute autre valeur est ignoree."""
+    try:
+        jours = int(request.args.get("days", "0"))
+    except ValueError:
+        return None
+    return jours if jours in PERIODES_STATS else None
+
+
+def _debut_periode(jours):
+    """Premier jour inclus (texte AAAA-MM-JJ, comparable aux horodatages
+    stockes) ou chaine vide quand on prend tout l'historique."""
+    if not jours:
+        return ""
+    return (datetime.now() - timedelta(days=jours - 1)).strftime("%Y-%m-%d")
+
+
 @app.route("/admin/users")
 @login_required
 def admin_users():
@@ -1680,14 +1708,19 @@ def api_feed():
 @login_required
 def api_stats():
     uid = session["user_id"]
+    debut = _debut_periode(_periode_demandee())
     with DB_LOCK:
         conn = get_db()
-        total = conn.execute("SELECT COUNT(*) c FROM analyses WHERE user_id = ?", (uid,)).fetchone()["c"]
+        total = conn.execute(
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ?", (uid, debut)
+        ).fetchone()["c"]
         threats = conn.execute(
-            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND label IN ('PHISHING','SUSPECT')", (uid,)
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? "
+            "AND label IN ('PHISHING','SUSPECT')", (uid, debut)
         ).fetchone()["c"]
         by_channel = conn.execute(
-            "SELECT channel, COUNT(*) c FROM analyses WHERE user_id = ? GROUP BY channel", (uid,)
+            "SELECT channel, COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY channel",
+            (uid, debut)
         ).fetchall()
         # Reputation des expediteurs : reste globale (intelligence partagee entre
         # utilisateurs, ne revele pas le contenu des messages de chacun).
@@ -1695,7 +1728,8 @@ def api_stats():
             "SELECT COUNT(*) c FROM sender_reputation WHERE phishing_count >= 1 AND total_count > 1"
         ).fetchone()["c"]
         corrections = conn.execute(
-            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND corrected_label IS NOT NULL", (uid,)
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? "
+            "AND corrected_label IS NOT NULL", (uid, debut)
         ).fetchone()["c"]
         conn.close()
 
@@ -1718,26 +1752,39 @@ def api_campaigns():
 @app.route("/api/analytics")
 @login_required
 def api_analytics():
-    """Donnees agregees pour les graphiques du tableau de bord :
-    repartition par label, taux de menace par canal, tendance sur 14 jours.
+    """Donnees de la page Statistiques : repartition par label, taux de
+    menace par canal, tendance jour par jour et expediteurs les plus
+    dangereux, sur la periode demandee (?days=7|30|90, sinon tout).
     Toujours filtre sur les analyses du seul utilisateur connecte."""
     uid = session["user_id"]
+    jours = _periode_demandee()
+    debut = _debut_periode(jours)
     with DB_LOCK:
         conn = get_db()
         by_label_rows = conn.execute("""
             SELECT COALESCE(corrected_label, label) AS lbl, COUNT(*) c
-            FROM analyses WHERE user_id = ? GROUP BY lbl
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY lbl
+        """, (uid, debut)).fetchall()
         by_channel_rows = conn.execute("""
             SELECT channel,
                    COUNT(*) AS total,
                    SUM(CASE WHEN COALESCE(corrected_label, label) IN ('PHISHING','SUSPECT') THEN 1 ELSE 0 END) AS threats
-            FROM analyses WHERE user_id = ? GROUP BY channel
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY channel
+        """, (uid, debut)).fetchall()
         timeline_rows = conn.execute("""
             SELECT substr(timestamp, 1, 10) AS day, COUNT(*) c
-            FROM analyses WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT 14
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY day ORDER BY day
+        """, (uid, debut)).fetchall()
+        sender_rows = conn.execute("""
+            SELECT sender, MAX(channel) AS channel, COUNT(*) AS total,
+                   SUM(CASE WHEN COALESCE(corrected_label, label) = 'PHISHING' THEN 1 ELSE 0 END) AS phishing,
+                   SUM(CASE WHEN COALESCE(corrected_label, label) = 'SUSPECT' THEN 1 ELSE 0 END) AS suspect
+            FROM analyses WHERE user_id = ? AND timestamp >= ?
+            GROUP BY sender
+            HAVING SUM(CASE WHEN COALESCE(corrected_label, label) IN ('PHISHING','SUSPECT') THEN 1 ELSE 0 END) > 0
+            ORDER BY phishing DESC, suspect DESC, total DESC
+            LIMIT 5
+        """, (uid, debut)).fetchall()
         conn.close()
 
     by_label = {"PHISHING": 0, "SUSPECT": 0, "LEGITIME": 0}
@@ -1756,13 +1803,39 @@ def api_analytics():
     ]
     by_channel.sort(key=lambda c: c["total"], reverse=True)
 
-    timeline = [{"date": r["day"], "count": r["c"]} for r in timeline_rows]
-    timeline.reverse()  # chronologique (plus ancien -> plus recent)
+    # Tendance continue : un point par jour, y compris les jours sans message,
+    # pour que la courbe montre vraiment le rythme sur la periode.
+    par_jour = {r["day"]: r["c"] for r in timeline_rows}
+    timeline = []
+    if jours or par_jour:
+        aujourd_hui = datetime.now().date()
+        if jours:
+            premier = aujourd_hui - timedelta(days=jours - 1)
+        else:
+            premier = min(datetime.strptime(min(par_jour), "%Y-%m-%d").date(), aujourd_hui)
+        jour = premier
+        while jour <= aujourd_hui:
+            cle = jour.strftime("%Y-%m-%d")
+            timeline.append({"date": cle, "count": par_jour.get(cle, 0)})
+            jour += timedelta(days=1)
+
+    top_senders = [
+        {
+            "sender": r["sender"],
+            "channel": r["channel"],
+            "total": r["total"],
+            "phishing": r["phishing"] or 0,
+            "suspect": r["suspect"] or 0,
+        }
+        for r in sender_rows
+    ]
 
     return jsonify({
+        "days": jours,
         "by_label": by_label,
         "by_channel": by_channel,
         "timeline": timeline,
+        "top_senders": top_senders,
     })
 
 

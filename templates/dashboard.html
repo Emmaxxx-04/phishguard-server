@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FishGuard — Détection automatique</title>
+{% set page = page or "dashboard" %}
+<title>{% if page == "stats" %}Statistiques — FishGuard{% else %}FishGuard — Détection automatique{% endif %}</title>
 <link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
@@ -158,6 +159,24 @@
 
   .analytics-row{max-width:1200px; margin:0 auto; padding:22px 40px 0; display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:16px;}
   @media(max-width:960px){ .analytics-row{grid-template-columns:1fr;} }
+  .analytics-row-stats{grid-template-columns:1fr 1fr;}
+  .analytics-row-stats > .analytics-panel:nth-child(3){grid-column:1 / -1;}
+  @media(max-width:960px){ .analytics-row-stats{grid-template-columns:1fr;} }
+  @media(max-width:860px){ .analytics-row{padding:18px 20px 0;} }
+  .period-bar{max-width:1200px; margin:0 auto; padding:22px 40px 0; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;}
+  .period-bar h2{font-family:'Bricolage Grotesque',sans-serif; font-size:17px; font-weight:600; margin:0;}
+  .period-chips{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .period-label{font-size:12px; color:var(--muted); margin-right:4px;}
+  .period-chip{margin:0; width:auto; box-shadow:none; font:inherit; font-size:12.5px; font-weight:600; padding:7px 13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text);}
+  .period-chip:hover{background:var(--panel); border-color:var(--accent); box-shadow:none;}
+  .period-chip.active, .period-chip.active:hover{background:var(--accent); border-color:var(--accent); color:#0F1030;}
+  .top-senders-row{max-width:1200px; margin:0 auto; padding:16px 40px 48px;}
+  .top-senders{width:100%; border-collapse:collapse; font-size:13px;}
+  .top-senders th{font-family:'JetBrains Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); font-weight:600; text-align:left; padding:0 8px 8px;}
+  .top-senders td{padding:10px 8px; border-top:1px solid var(--line); color:var(--text);}
+  .top-senders td.num{font-family:'JetBrains Mono',monospace;}
+  .top-senders .sender{overflow-wrap:anywhere;}
+  @media(max-width:860px){ .period-bar{padding:18px 20px 0;} .top-senders-row{padding:16px 20px 40px;} .top-senders .col-canal{display:none;} }
   .analytics-panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 22px; backdrop-filter:blur(10px); min-width:0;}
   .analytics-panel h3{font-family:'Bricolage Grotesque',sans-serif; font-size:13.5px; margin:0 0 16px; font-weight:600; color:var(--text);}
   .donut-wrap{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
@@ -375,11 +394,11 @@
     </div>
 
     <div class="sidebar-section-label">Surveillance</div>
-    <a href="/" class="nav-link active">
+    <a href="/" class="nav-link{% if page != 'stats' %} active{% endif %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
       <span class="nav-link-label">Dashboard</span>
     </a>
-    <a href="#analyticsSection" class="nav-link">
+    <a href="/statistiques" class="nav-link{% if page == 'stats' %} active{% endif %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
       <span class="nav-link-label">Statistiques</span>
     </a>
@@ -450,8 +469,13 @@
       <div class="page-header-brand">
         <img class="page-logo" src="/static/img/logo.png" alt="FishGuard">
         <div>
+          {% if page == "stats" %}
+          <h1 class="welcome-title">Statistiques</h1>
+          <div class="welcome-sub">Comment évoluent les menaces sur votre compte, période par période.</div>
+          {% else %}
           <h1 class="welcome-title">Bienvenue, <span class="welcome-name">{{ user_name or "vous" }}</span></h1>
           <div class="welcome-sub">Voici l'activité de sécurité surveillée sur votre compte.</div>
+          {% endif %}
         </div>
       </div>
       <div class="status-pill-header">
@@ -459,6 +483,18 @@
       </div>
     </div>
 
+{% if page == "stats" %}
+<div class="period-bar">
+  <h2>Analyse détaillée</h2>
+  <div class="period-chips" role="group" aria-label="Période">
+    <span class="period-label">Période</span>
+    <button type="button" class="period-chip" data-days="7">7 jours</button>
+    <button type="button" class="period-chip active" data-days="30">30 jours</button>
+    <button type="button" class="period-chip" data-days="90">90 jours</button>
+    <button type="button" class="period-chip" data-days="0">Tout</button>
+  </div>
+</div>
+{% endif %}
 <div class="stats-row" id="statsRow">
   <div class="stat-card" style="--stat-accent: var(--accent)" title="Nombre total de messages passés dans le moteur de détection">
     <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
@@ -482,6 +518,7 @@
   </div>
 </div>
 
+{% if page != "stats" %}
 <div class="sonar-row" id="sonarSection">
   <div class="sonar-panel">
     <div class="sonar-radar" id="sonarRadar" aria-label="Sonar des menaces récentes">
@@ -499,7 +536,10 @@
   </div>
 </div>
 
-<div class="analytics-row" id="analyticsSection">
+{% endif %}
+
+{% if page == "stats" %}
+<div class="analytics-row analytics-row-stats" id="analyticsSection">
   <div class="analytics-panel">
     <h3>Répartition des menaces</h3>
     <div id="donutChart"><div class="analytics-empty">Pas encore de données</div></div>
@@ -509,10 +549,18 @@
     <div id="channelBars"><div class="analytics-empty">Pas encore de données</div></div>
   </div>
   <div class="analytics-panel">
-    <h3>Tendance — 14 derniers jours</h3>
+    <h3 id="timelineTitle">Tendance — 30 derniers jours</h3>
     <div id="timelineChart"><div class="analytics-empty">Pas encore de données</div></div>
   </div>
 </div>
+
+<div class="top-senders-row">
+  <div class="analytics-panel">
+    <h3>Expéditeurs les plus dangereux</h3>
+    <div id="topSenders"><div class="analytics-empty">Pas encore de données</div></div>
+  </div>
+</div>
+{% else %}
 
 <div class="campaign-row" id="campaignRow" style="display:none;">
   <div class="panel" style="padding:20px 24px;">
@@ -565,6 +613,7 @@
     <button class="load-more" id="loadMoreBtn" onclick="loadMore()" style="display:none;">Voir plus</button>
   </div>
 </main>
+{% endif %}
 
 <footer>FishGuard — on ne mord plus à l'hameçon<br><span style="font-size:12px;"><a href="/conditions" style="color:inherit;">Conditions</a> · <a href="/confidentialite" style="color:inherit;">Confidentialité</a> · <a href="/mentions-legales" style="color:inherit;">Mentions légales</a></span></footer>
   </div><!-- /content-area -->
@@ -677,8 +726,13 @@ function setStat(id, value, suffix){
   })(t0);
 }
 
+// Page affichee ("dashboard" ou "stats") et periode choisie sur Statistiques.
+const PAGE = {{ page|tojson }};
+let periodDays = 30;
+function periodQuery(){ return PAGE === 'stats' ? `?days=${periodDays}` : ''; }
+
 async function loadStats(){
-  const res = await fetch('/api/stats');
+  const res = await fetch('/api/stats' + periodQuery());
   const s = await res.json();
   setStat('statTotal', s.total);
   setStat('statThreatPct', s.threat_pct, '%');
@@ -973,7 +1027,10 @@ function renderTimeline(timeline){
     el.innerHTML = '<div class="analytics-empty">Pas encore de données</div>';
     return;
   }
-  const W = 300, H = 110, PAD = 8;
+  // Graphique pleine largeur : la largeur du dessin suit celle du panneau,
+  // pour garder des textes lisibles sur ordinateur comme sur telephone.
+  const W = Math.round(Math.max(280, Math.min(1000, el.clientWidth || 1000)));
+  const H = W < 600 ? 150 : 200, PAD = 10;
   const max = Math.max(...timeline.map(t => t.count), 1);
   const stepX = timeline.length > 1 ? (W - 2*PAD) / (timeline.length - 1) : 0;
   const pts = timeline.map((t,i) => {
@@ -983,7 +1040,8 @@ function renderTimeline(timeline){
   });
   const line = pts.map(p => p.join(',')).join(' ');
   const area = `${PAD},${H-PAD} ${line} ${pts[pts.length-1][0]},${H-PAD}`;
-  const dots = pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" style="fill:var(--accent-2)"/>`).join('');
+  const dotR = pts.length > 45 ? 0 : 3.5;
+  const dots = dotR ? pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${dotR}" style="fill:var(--accent-2)"/>`).join('') : '';
   const firstLabel = timeline[0].date.slice(5);
   const lastLabel = timeline[timeline.length-1].date.slice(5);
 
@@ -996,26 +1054,61 @@ function renderTimeline(timeline){
         </linearGradient>
       </defs>
       <polygon points="${area}" fill="url(#tlGrad)"/>
-      <polyline points="${line}" fill="none" style="stroke:var(--accent-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline points="${line}" fill="none" style="stroke:var(--accent-2)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
-      <text x="${PAD}" y="${H+14}" font-size="9" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${firstLabel}</text>
-      <text x="${W-PAD}" y="${H+14}" text-anchor="end" font-size="9" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${lastLabel}</text>
+      <text x="${PAD}" y="${H+16}" font-size="12" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${firstLabel}</text>
+      <text x="${W-PAD}" y="${H+16}" text-anchor="end" font-size="12" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${lastLabel}</text>
     </svg>
   `;
 }
 
+function renderTopSenders(rows){
+  const el = document.getElementById('topSenders');
+  if(!rows || !rows.length){
+    el.innerHTML = '<div class="analytics-empty">Aucune arnaque sur cette période.</div>';
+    return;
+  }
+  el.innerHTML = `<table class="top-senders">
+    <thead><tr><th>Expéditeur</th><th class="col-canal">Canal</th><th>Messages</th><th>Arnaques</th><th>Douteux</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td class="sender">${escapeHtml(r.sender || 'inconnu')}</td>
+      <td class="col-canal">${escapeHtml(channelFr(r.channel) || '')}</td>
+      <td class="num">${r.total}</td>
+      <td class="num" style="color:var(--danger); font-weight:700">${r.phishing}</td>
+      <td class="num" style="color:var(--warn); font-weight:700">${r.suspect}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+let lastAnalyticsSnapshot = null;
 async function loadAnalytics(){
-  const res = await fetch('/api/analytics');
+  const res = await fetch('/api/analytics' + periodQuery());
   const data = await res.json();
+  const snap = JSON.stringify(data);
+  if(snap === lastAnalyticsSnapshot) return;   // evite de redessiner toutes les 4 s
+  lastAnalyticsSnapshot = snap;
   renderDonut(data.by_label);
   renderChannelBars(data.by_channel);
   renderTimeline(data.timeline);
+  renderTopSenders(data.top_senders);
+  document.getElementById('timelineTitle').textContent =
+    periodDays ? `Tendance — ${periodDays} derniers jours` : 'Tendance — tout l\'historique';
 }
 
-loadFeed();
-loadStats();
-loadCampaigns();
-loadAnalytics();
+if(PAGE === 'stats'){
+  document.querySelectorAll('.period-chip').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.period-chip').forEach(b => b.classList.toggle('active', b === btn));
+    periodDays = Number(btn.dataset.days);
+    loadStats();
+    loadAnalytics();
+  }));
+  loadStats();
+  loadAnalytics();
+  setInterval(() => { loadStats(); loadAnalytics(); }, 4000);
+} else {
+  loadFeed();
+  loadStats();
+  loadCampaigns();
+}
 
 // ---------- Sonar des menaces : les 12 dernieres analyses de l'utilisateur ----------
 // Chaque message suspect devient un echo. L'angle vient de son identifiant (stable
@@ -1057,13 +1150,13 @@ async function loadSonar(){
     return `<div class="sonar-item ${cls}${isNew}"><time>${escapeHtml(hour)}</time><span>${escapeHtml((it.text || '').replace(/\s+/g, ' ').slice(0, 90))}</span><b>${tag}</b></div>`;
   }).join('');
 }
-loadSonar();
+if(PAGE !== 'stats') loadSonar();
 // Le sonar s'arrete quand il sort de l'ecran (batterie des petits telephones).
-if('IntersectionObserver' in window){
+if(PAGE !== 'stats' && 'IntersectionObserver' in window){
   const sr = document.getElementById('sonarRadar');
   new IntersectionObserver(es => es.forEach(e => sr.classList.toggle('paused', !e.isIntersecting))).observe(sr);
 }
-setInterval(() => { loadFeed(); loadStats(); loadCampaigns(); loadAnalytics(); loadSonar(); }, 4000);
+if(PAGE !== 'stats') setInterval(() => { loadFeed(); loadStats(); loadCampaigns(); loadSonar(); }, 4000);
 </script>
 
 </body>
