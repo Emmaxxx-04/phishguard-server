@@ -498,7 +498,7 @@
             </div>
 
             <label for="subject">Sujet</label>
-            <input type="text" id="subject" name="subject" placeholder="ex: Bug sur le Security Check-up">
+            <input type="text" id="subject" name="subject" maxlength="120" value="{{ request.args.get('sujet', '')[:120] }}" placeholder="ex: Bug sur le Security Check-up">
 
             <label for="message">Message</label>
             <textarea id="message" name="message" required placeholder="Décrivez votre demande en détail..." style="min-height:150px;"></textarea>

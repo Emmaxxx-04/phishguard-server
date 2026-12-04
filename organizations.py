@@ -13,8 +13,9 @@ Principes :
   contenu des messages ou emails analyses ;
 - les cles API d'organisation (prefixe "fgo_") sont stockees hachees et
   affichees une seule fois ; leur usage est compte et plafonne par palier ;
-- l'abonnement payant passe pour l'instant par une demande traitee par
-  l'administrateur FishGuard (le paiement Mobile Money viendra s'y brancher).
+- l'abonnement payant (Silure, Caviar) se paie en ligne par Mobile Money ou
+  carte via FedaPay (voir payments.py) ; Enterprise passe par une demande de
+  devis traitee par l'equipe FishGuard.
 """
 import hashlib
 import re
@@ -25,6 +26,7 @@ from datetime import datetime, timedelta
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 
 from plans import PLANS, PLAN_ORDER, DEFAULT_PLAN, get_plan, format_price, format_limit
+from payments import (PERIODS, PaymentError, apply_if_paid, enforce_expiry, init_payment_tables)
 from vigilance import classement_organisation
 
 ORG_KEY_PREFIX = "fgo_"
@@ -120,6 +122,7 @@ def init_org_tables(conn):
     ).fetchall()]
     if "org_id" not in cols:
         conn.execute("ALTER TABLE analyses ADD COLUMN org_id INTEGER")
+    init_payment_tables(conn)
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +169,7 @@ def resolve_org_key(conn, raw_key):
     if not key:
         return None, None
     org = conn.execute("SELECT * FROM organizations WHERE id = ?", (key["org_id"],)).fetchone()
-    return org, key
+    return enforce_expiry(conn, org), key
 
 
 def consume_quota(conn, org, key_id):
@@ -229,14 +232,29 @@ def org_threat_stats(conn, org_id, days=30):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-def register_organizations(app, *, get_db, login_required, send_email, base_url, is_admin, limiter):
+PAYABLE_PLANS = tuple(c for c in PLAN_ORDER if PLANS[c]["price_fcfa_month"])
+PAYMENT_MESSAGES = {
+    "approved": ("notice", "Paiement reçu, merci ! Votre palier est actif."),
+    "pending": ("notice", "Paiement en cours de confirmation. Le palier s'activera dès que FedaPay le confirme (quelques minutes au plus)."),
+    "declined": ("error", "Le paiement a été refusé (solde insuffisant ou opération non validée). Vous pouvez réessayer."),
+    "canceled": ("error", "Paiement annulé. Aucun montant n'a été débité."),
+    "amount_mismatch": ("error", "Le montant reçu ne correspond pas au palier : l'équipe FishGuard va vérifier et vous recontacter."),
+}
+
+
+def register_organizations(app, *, get_db, login_required, send_email, base_url, is_admin, limiter,
+                           payment_provider=None):
     """Branche l'espace entreprise sur l'application Flask."""
+    app.config["PAYMENT_PROVIDER"] = payment_provider
+
+    def provider():
+        return app.config.get("PAYMENT_PROVIDER")
 
     def load_org_for(org_id, min_role="member"):
         """Charge l'organisation si l'utilisateur connecte en est membre avec
         au moins le role demande. 404 sinon (on ne revele pas l'existence)."""
         conn = get_db()
-        org = conn.execute("SELECT * FROM organizations WHERE id = ?", (org_id,)).fetchone()
+        org = enforce_expiry(conn, conn.execute("SELECT * FROM organizations WHERE id = ?", (org_id,)).fetchone())
         member = membership(conn, org_id, session["user_id"]) if org else None
         if not org or not member:
             conn.close()
@@ -265,6 +283,9 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         pending_request = conn.execute(
             "SELECT * FROM plan_requests WHERE org_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
             (org["id"],)).fetchone()
+        payments_ = conn.execute(
+            "SELECT * FROM payments WHERE org_id = ? AND status <> 'pending' ORDER BY id DESC LIMIT 12",
+            (org["id"],)).fetchall() if tab == "abonnement" else []
         stats = org_threat_stats(conn, org["id"]) if tab == "apercu" else None
         # Classement de vigilance (voir vigilance.py) ; les noms d'equipe
         # servent aussi a l'autocompletion de l'onglet Membres.
@@ -277,7 +298,8 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
             plan_order=PLAN_ORDER, members=members, invitations=invitations, keys=keys,
             active_keys=sum(1 for k in keys if not k["revoked_at"]), usage=usage, stats=stats,
             pending_request=pending_request, orgs=orgs, vigilance=vigilance, role_labels=ROLE_LABELS,
-            format_price=format_price, format_limit=format_limit,
+            format_price=format_price, format_limit=format_limit, payments=payments_,
+            payable_plans=PAYABLE_PLANS, 
             user_name=session.get("user_name"), **extra,
         )
 
@@ -287,10 +309,15 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         conn = get_db()
         orgs = user_orgs(conn, session["user_id"])
         conn.close()
+        wanted = request.args.get("palier")
+        wanted = wanted if wanted in PAYABLE_PLANS else None
         if orgs and request.args.get("nouvelle") != "1":
+            if wanted:
+                return redirect(url_for("org_checkout", org_id=orgs[0]["id"], palier=wanted))
             return redirect(url_for("org_console", org_id=orgs[0]["id"]))
         return render_template("organization_new.html", plans=PLANS, plan_order=PLAN_ORDER,
-                               format_price=format_price, format_limit=format_limit,
+                               format_price=format_price, format_limit=format_limit, wanted=wanted,
+                               payable_plans=PAYABLE_PLANS,
                                error=None, user_name=session.get("user_name"), orgs=orgs)
 
     @app.route("/entreprise/creer", methods=["POST"])
@@ -298,12 +325,15 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
     def org_create():
         name = request.form.get("name", "").strip()
         phone = request.form.get("contact_phone", "").strip()[:30]
+        wanted = request.form.get("palier")
+        wanted = wanted if wanted in PAYABLE_PLANS else None
         if not 2 <= len(name) <= 80:
             conn = get_db()
             orgs = user_orgs(conn, session["user_id"])
             conn.close()
             return render_template("organization_new.html", plans=PLANS, plan_order=PLAN_ORDER,
                                    format_price=format_price, format_limit=format_limit, orgs=orgs,
+                                   wanted=wanted, payable_plans=PAYABLE_PLANS,
                                    error="Le nom doit faire entre 2 et 80 caractères.",
                                    user_name=session.get("user_name")), 400
         conn = get_db()
@@ -315,6 +345,8 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
                      (org_id, session["user_id"], _now()))
         conn.commit()
         conn.close()
+        if wanted:
+            return redirect(url_for("org_checkout", org_id=org_id, palier=wanted))
         return redirect(url_for("org_console", org_id=org_id))
 
     @app.route("/entreprise/<int:org_id>")
@@ -324,7 +356,9 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         if tab not in ("apercu", "vigilance", "membres", "cles", "abonnement"):
             tab = "apercu"
         conn, org, member = load_org_for(org_id)
-        return render_console(conn, org, member, tab)
+        kind, text = PAYMENT_MESSAGES.get(request.args.get("paiement"), (None, None))
+        extra = {kind: text} if kind else {}
+        return render_console(conn, org, member, tab, **extra)
 
     # ---- Membres ------------------------------------------------------------
     @app.route("/entreprise/<int:org_id>/membres/inviter", methods=["POST"])
@@ -501,6 +535,130 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         return render_console(conn, org, member, "abonnement",
                               notice="Demande envoyée. L'équipe FishGuard vous contacte sous 24 h ouvrées pour finaliser le paiement (Mobile Money ou virement).")
 
+    # ---- Paiement en ligne (voir payments.py) --------------------------------
+    def checkout_page(conn, org, member, plan_code, error=None, status=200):
+        orgs = user_orgs(conn, session["user_id"])
+        conn.close()
+        return render_template(
+            "organization_checkout.html", org=org, member=member, plan_code=plan_code,
+            plan=PLANS[plan_code], current=get_plan(org["plan"]), periods=PERIODS, orgs=orgs,
+            provider=provider(), format_price=format_price, format_limit=format_limit,
+            error=error, user_name=session.get("user_name")), status
+
+    @app.route("/entreprise/<int:org_id>/abonnement/payer", methods=["GET", "POST"])
+    @login_required
+    def org_checkout(org_id):
+        conn, org, member = load_org_for(org_id, "admin")
+        plan_code = request.values.get("palier")
+        if plan_code not in PAYABLE_PLANS:
+            conn.close()
+            return redirect(url_for("org_console", org_id=org_id, onglet="abonnement"))
+        if request.method == "GET":
+            return checkout_page(conn, org, member, plan_code)
+        payment_provider = provider()
+        if payment_provider is None:
+            return checkout_page(conn, org, member, plan_code, "Le paiement en ligne n'est pas encore ouvert.", 503)
+        try:
+            months = int(request.form.get("mois", "1"))
+        except ValueError:
+            months = 0
+        if months not in PERIODS:
+            return checkout_page(conn, org, member, plan_code, "Choisissez une durée proposée.", 400)
+        if not limiter.hit(f"pay:{session['user_id']}"):
+            return checkout_page(conn, org, member, plan_code, "Trop de tentatives. Réessayez dans une heure.", 429)
+        plan = PLANS[plan_code]
+        amount = plan["price_fcfa_month"] * months
+        reference = secrets.token_urlsafe(18)
+        conn.execute(
+            "INSERT INTO payments (reference, org_id, plan, months, amount, provider, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            (reference, org_id, plan_code, months, amount, payment_provider.name, session["user_id"], _now()))
+        conn.commit()
+        user = conn.execute("SELECT email, display_name FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        names = (user["display_name"] or "").split(None, 1)
+        customer = {"email": user["email"], "firstname": names[0] if names else "Client",
+                    "lastname": names[1] if len(names) > 1 else org["name"][:40]}
+        try:
+            tx_id, url = payment_provider.create_checkout(
+                amount=amount, customer=customer,
+                description=f"FishGuard {plan['name']} - {months} mois - {org['name']}"[:120],
+                callback_url=f"{base_url()}/paiement/retour/{reference}")
+        except PaymentError as e:
+            print(f"[PAIEMENT] Echec creation ({org_id}, {plan_code}) : {e}")
+            conn.execute("UPDATE payments SET status = 'failed' WHERE reference = ?", (reference,))
+            conn.commit()
+            return checkout_page(conn, org, member, plan_code,
+                                 "Le service de paiement ne répond pas pour le moment. Réessayez dans quelques minutes.", 502)
+        if url is None:  # simulation
+            url = url_for("payment_simulation", reference=reference)
+        conn.execute("UPDATE payments SET provider_tx_id = ?, payment_url = ? WHERE reference = ?",
+                     (tx_id, url, reference))
+        conn.commit()
+        conn.close()
+        return redirect(url)
+
+    def payment_by_ref(conn, reference):
+        return conn.execute("SELECT * FROM payments WHERE reference = ?", (reference,)).fetchone()
+
+    @app.route("/paiement/retour/<reference>")
+    def payment_return(reference):
+        """Retour du client depuis la page FedaPay. Les parametres ajoutes par
+        FedaPay (status, id) sont ignores : on relit la transaction."""
+        conn = get_db()
+        payment = payment_by_ref(conn, reference)
+        if not payment:
+            conn.close()
+            abort(404)
+        try:
+            status = apply_if_paid(conn, provider(), payment)
+        except PaymentError as e:
+            print(f"[PAIEMENT] Verification impossible ({reference[:6]}) : {e}")
+            status = "pending"
+        conn.close()
+        return redirect(url_for("org_console", org_id=payment["org_id"], onglet="abonnement", paiement=status))
+
+    @app.route("/paiement/webhook", methods=["POST"])
+    def payment_webhook():
+        """Notification FedaPay. On n'en croit pas le contenu : on n'y prend
+        que l'identifiant de transaction, puis on relit la transaction."""
+        data = request.get_json(silent=True) or {}
+        entity = data.get("entity") if isinstance(data.get("entity"), dict) else data
+        tx_id = str(entity.get("id") or "")
+        if not tx_id:
+            return jsonify({"ok": True})
+        conn = get_db()
+        current = provider()
+        payment = conn.execute("SELECT * FROM payments WHERE provider_tx_id = ? AND provider = ?",
+                               (tx_id, current.name if current else "")).fetchone()
+        if payment:
+            try:
+                apply_if_paid(conn, provider(), payment)
+            except PaymentError as e:
+                print(f"[PAIEMENT] Webhook, verification impossible : {e}")
+        conn.close()
+        return jsonify({"ok": True})
+
+    @app.route("/paiement/simulation/<reference>", methods=["GET", "POST"])
+    @login_required
+    def payment_simulation(reference):
+        """Fausse page de paiement, seulement sans cle FedaPay (local, tests)."""
+        payment_provider = provider()
+        if payment_provider is None or payment_provider.name != "simulation":
+            abort(404)
+        conn = get_db()
+        payment = payment_by_ref(conn, reference)
+        if not payment or not membership(conn, payment["org_id"], session["user_id"]):
+            conn.close()
+            abort(404)
+        if request.method == "POST":
+            conn.close()
+            payment_provider.settle(payment["provider_tx_id"],
+                                    "approved" if request.form.get("action") == "payer" else "canceled")
+            return redirect(url_for("payment_return", reference=reference))
+        org = conn.execute("SELECT * FROM organizations WHERE id = ?", (payment["org_id"],)).fetchone()
+        conn.close()
+        return render_template("payment_simulation.html", payment=payment, plan=PLANS[payment["plan"]], org=org)
+
     # ---- Administration FishGuard ------------------------------------------
     @app.route("/admin/entreprises")
     @login_required
@@ -529,7 +687,8 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         if plan_code not in PLANS:
             abort(400)
         conn = get_db()
-        conn.execute("UPDATE organizations SET plan = ? WHERE id = ?", (plan_code, org_id))
+        # Palier pose a la main (virement, devis) : pas d'echeance automatique
+        conn.execute("UPDATE organizations SET plan = ?, plan_expires_at = NULL WHERE id = ?", (plan_code, org_id))
         conn.execute("UPDATE plan_requests SET status = 'done', handled_at = ? WHERE org_id = ? AND status = 'pending'",
                      (_now(), org_id))
         conn.commit()
