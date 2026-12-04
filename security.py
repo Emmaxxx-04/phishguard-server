@@ -125,7 +125,10 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    # Le formulaire "Payer" redirige vers la page de paiement hebergee
+    # FedaPay : Chrome/Edge appliquent form-action a toute la chaine de
+    # redirections, il faut donc autoriser ces domaines.
+    "form-action 'self' https://*.fedapay.com",
     "frame-ancestors 'none'",
 ])
 

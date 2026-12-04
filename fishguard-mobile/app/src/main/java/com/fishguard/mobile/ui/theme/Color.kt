@@ -2,31 +2,75 @@ package com.fishguard.mobile.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Palette extraite du logo officiel FishGuard (bouclier + hameçon + poisson).
-val BrandCyan = Color(0xFF4EC1E8)
-val BrandBlue = Color(0xFF2F6FC4)
-val BrandNavy = Color(0xFF1B3B73)
-val BrandNavyDeep = Color(0xFF0E1E3D)
+/**
+ * Identité « Sobre » du site FishGuard (static/css/theme.css) : fond aubergine,
+ * accent safran, surfaces plates séparées par de fines lignes. Pour changer une
+ * couleur, modifier uniquement ces deux palettes, comme les deux blocs de
+ * jetons du site.
+ */
+data class FgColors(
+    val bg: Color,
+    val surface: Color,
+    val surface2: Color,
+    val line: Color,
+    val line2: Color,
+    val text: Color,
+    val muted: Color,
+    val mutedDim: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accent2: Color,
+    val danger: Color,
+    val warn: Color,
+    val safe: Color,
+    val dangerBg: Color,
+    val warnBg: Color,
+    val safeBg: Color,
+    val isDark: Boolean
+) {
+    /** Noms des anciens écrans, gardés pour les écrans d'appel en direct. */
+    val surfaceAlt: Color get() = surface2
+    val textMuted: Color get() = muted
+}
 
-// --- Thème sombre ---
-val BgDark = Color(0xFF080C13)
-val SurfaceDark = Color(0xFF10192A)
-val SurfaceDarkAlt = Color(0xFF16223A)
-val LineDark = Color(0xFF223154)
-val TextPrimaryDark = Color(0xFFEAF1FB)
-val TextMutedDark = Color(0xFF8792AB)
+val DarkColors = FgColors(
+    bg = Color(0xFF17101D),
+    surface = Color(0xFF1F1727),
+    surface2 = Color(0xFF271E31),
+    line = Color(0xFF352A40),
+    line2 = Color(0xFF463955),
+    text = Color(0xFFF3EEF6),
+    muted = Color(0xFFB9ADC4),
+    mutedDim = Color(0xFF857892),
+    accent = Color(0xFFF2B632),
+    onAccent = Color(0xFF1A1220),
+    accent2 = Color(0xFFD9C4EA),
+    danger = Color(0xFFF0563A),
+    warn = Color(0xFFE8A33A),
+    safe = Color(0xFF3FBF8F),
+    dangerBg = Color(0x1FF0563A),
+    warnBg = Color(0x1FE8A33A),
+    safeBg = Color(0x1F3FBF8F),
+    isDark = true
+)
 
-// --- Thème clair ---
-val BgLight = Color(0xFFF5F8FC)
-val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceLightAlt = Color(0xFFEFF3FA)
-val LineLight = Color(0xFFDBE3F0)
-val TextPrimaryLight = Color(0xFF10192A)
-val TextMutedLight = Color(0xFF5C6B85)
-
-// --- Niveaux de risque (identiques dans les deux thèmes, lisibilité avant tout) ---
-val RiskSafe = Color(0xFF2ECC71)
-val RiskLow = Color(0xFF4EC1E8)
-val RiskMedium = Color(0xFFFFC24B)
-val RiskHigh = Color(0xFFFF8A3D)
-val RiskCritical = Color(0xFFFF5A5F)
+val LightColors = FgColors(
+    bg = Color(0xFFFAF8FB),
+    surface = Color(0xFFFFFFFF),
+    surface2 = Color(0xFFF3EFF5),
+    line = Color(0xFFE4DDE9),
+    line2 = Color(0xFFCFC4D8),
+    text = Color(0xFF1E1426),
+    muted = Color(0xFF56495F),
+    mutedDim = Color(0xFF83778C),
+    accent = Color(0xFF1E1426),
+    onAccent = Color(0xFFFFFFFF),
+    accent2 = Color(0xFF6B2E8C),
+    danger = Color(0xFFC7381F),
+    warn = Color(0xFFA86A00),
+    safe = Color(0xFF12805A),
+    dangerBg = Color(0xFFFCEDEA),
+    warnBg = Color(0xFFFBF2E1),
+    safeBg = Color(0xFFE6F5EF),
+    isDark = false
+)

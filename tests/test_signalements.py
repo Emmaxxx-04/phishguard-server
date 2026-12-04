@@ -60,9 +60,11 @@ def nouveau_compte(client, app_module):
     assert res.status_code == 302, res.data
     client.get("/logout")
     conn = app_module.get_db()
-    row = conn.execute("SELECT id, api_key FROM users WHERE email = ?", (email,)).fetchone()
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    key, _ = app_module.create_user_key(conn, row["id"], "Cle de test")
+    conn.commit()
     conn.close()
-    return {"email": email, "id": row["id"], "key": row["api_key"]}
+    return {"email": email, "id": row["id"], "key": key}
 
 
 @pytest.fixture
@@ -182,8 +184,28 @@ def test_liste_noire_pour_l_appli(client, comptes):
         signaler(client, c, "numero", numero)
     assert client.get("/api/liste-noire").status_code == 401
     data = client.get("/api/liste-noire?type=numero", headers={"X-API-Key": comptes[0]["key"]}).get_json()
-    assert {"type": "numero", "valeur": f"+228{numero}"}.items() <= next(
-        e for e in data["elements"] if e["valeur"] == f"+228{numero}").items()
+    entree = next(e for e in data["elements"] if e["valeur"] == f"+228{numero}")
+    assert {"type": "numero", "valeur": f"+228{numero}", "signalements": 3}.items() <= entree.items()
+
+
+def test_mes_signalements_pour_l_appli(client, comptes):
+    numero = "9" + uuid.uuid4().int.__str__()[:7]
+    assert client.get("/api/signalements/mine").status_code == 401
+    signaler(client, comptes[0], "numero", numero, categorie="faux_transfert")
+    data = client.get("/api/signalements/mine", headers={"X-API-Key": comptes[0]["key"]}).get_json()
+    fiche = data["elements"][0]
+    assert fiche["statut"] == "en_attente" and fiche["signalements"] == 1
+    assert fiche["affichage"].replace(" ", "") == f"+228{numero}"
+    assert fiche["categorie"] == "faux_transfert" and data["seuil"] == 3
+    for c in comptes[1:]:
+        signaler(client, c, "numero", numero)
+    data = client.get("/api/signalements/mine", headers={"X-API-Key": comptes[0]["key"]}).get_json()
+    assert data["elements"][0]["statut"] == "confirme"
+    # Chaque compte ne voit que ses propres signalements
+    nouveau = signaler(client, comptes[0], "lien", f"http://flooz-{uuid.uuid4().hex[:8]}.xyz")
+    assert nouveau.status_code == 200
+    autre = client.get("/api/signalements/mine", headers={"X-API-Key": comptes[1]["key"]}).get_json()
+    assert len(autre["elements"]) == 1
 
 
 def test_export_et_suppression_du_compte(client, comptes, app_module):

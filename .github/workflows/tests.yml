@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: "22"
       - name: Tests du moteur local
-        run: node --test extension-tests/rules.test.js
+        run: node --test extension-tests/rules.test.js extension-tests/gmail-auth.test.js
       - name: Test de bout en bout dans Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0

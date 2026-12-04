@@ -91,6 +91,12 @@ def export_user_data(conn, user_id):
     orgs = conn.execute(
         "SELECT o.id, o.name, o.plan, m.role, m.joined_at FROM org_members m "
         "JOIN organizations o ON o.id = m.org_id WHERE m.user_id = ?", (user_id,)).fetchall()
+    api_keys = conn.execute(
+        "SELECT name AS nom, key_prefix AS debut_de_cle, created_at, last_used_at, revoked_at "
+        "FROM user_api_keys WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
+    quiz = conn.execute(
+        "SELECT analysis_id, question, correcte, created_at FROM quiz_reponses WHERE user_id = ? ORDER BY id",
+        (user_id,)).fetchall()
     return {
         "export_genere_le": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "compte": dict(user) if user else None,
@@ -99,7 +105,9 @@ def export_user_data(conn, user_id):
         "signalements": [dict(r) for r in reports],
         "signalements_liste_noire": [dict(r) for r in blacklist],
         "organisations": [dict(r) for r in orgs],
-        "note": "Le mot de passe, la cle API et le mot de passe de boite mail ne sont pas exportes.",
+        "cles_api": [dict(r) for r in api_keys],
+        "reponses_quiz": [dict(r) for r in quiz],
+        "note": "Le mot de passe, les cles API (seuls leurs 8 premiers caracteres sont conserves) et le mot de passe de boite mail ne sont pas exportes.",
     }
 
 
@@ -126,8 +134,10 @@ def delete_user_account(conn, user_id):
     conn.execute("DELETE FROM analyses WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM community_reports WHERE reported_by_user_id = ?", (user_id,))
     conn.execute("DELETE FROM blacklist_reports WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM quiz_reponses WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM mailbox_connections WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM user_api_keys WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM org_members WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
     conn.commit()

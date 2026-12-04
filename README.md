@@ -120,6 +120,9 @@ URLSCAN_API_KEY=
 # Offre entreprise
 ADMIN_EMAILS=moi@exemple.com          # comptes qui valident les paliers (/admin/entreprises)
 SALES_EMAIL=ventes@exemple.com        # reçoit les demandes d'abonnement (défaut : CONTACT_EMAIL)
+FEDAPAY_SECRET_KEY=sk_sandbox_...    # paiement en ligne des paliers (Flooz, T-Money, carte) ; sans clé en production : demande de rappel
+FEDAPAY_ENV=sandbox                  # "live" une fois le compte marchand validé
+# Webhook FedaPay à déclarer : https://fishguard.me/paiement/webhook
 
 # Pages juridiques (/mentions-legales, /confidentialite, /conditions)
 # Tant qu'une valeur manque, la page affiche "[à compléter]" en rouge.

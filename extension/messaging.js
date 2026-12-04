@@ -14,7 +14,7 @@
 
 (function () {
   "use strict";
-  const { send, makeBanner, makeChip, showLinkWarning } = self.FishGuardUI;
+  const { send, makeBanner, makeChip, showLinkWarning, linkOrigins } = self.FishGuardUI;
   const { scoreMessage, sanitizeUrl } = self.FishGuardRules;
 
   const SITES = [
@@ -80,10 +80,10 @@
   }
 
   async function handleEmail(node, text) {
-    const res = await send({ type: "ANALYZE_EMAIL", text: text.slice(0, 20000), sender: "outlook-web" });
+    const res = await send({ type: "ANALYZE_EMAIL", text: text.slice(0, 20000), sender: "outlook-web", links: linkOrigins([node]) });
     if (!res.ok) return;
     node.parentElement && node.parentElement.querySelectorAll(":scope > .phishguard-banner").forEach((b) => b.remove());
-    node.insertAdjacentElement("beforebegin", makeBanner(res.result, "FishGuard · Outlook"));
+    node.insertAdjacentElement("beforebegin", makeBanner(res.result, "FishGuard · Outlook", node));
     if (res.result.label !== "LEGITIME") guardLinks(node, res.result);
   }
 

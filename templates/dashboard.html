@@ -3,20 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FishGuard — Détection automatique</title>
-<link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
-<link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
-<link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
-<script>
-  // Applique le theme AVANT le premier rendu, pour eviter un flash de la
-  // mauvaise couleur au chargement. Ordre de priorite : choix explicite
-  // deja enregistre > preference systeme > sombre par defaut.
-  (function(){
-    var saved = localStorage.getItem('fishguard-theme');
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
+{% set page = page or "dashboard" %}
+<title>{% if page == "stats" %}Statistiques — FishGuard{% else %}FishGuard — Détection automatique{% endif %}</title>
 <style>
   :root{
     /* Palette "carnet de bord maritime" : eau profonde + laiton d'hameçon,
@@ -168,6 +156,24 @@
 
   .analytics-row{max-width:1200px; margin:0 auto; padding:22px 40px 0; display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:16px;}
   @media(max-width:960px){ .analytics-row{grid-template-columns:1fr;} }
+  .analytics-row-stats{grid-template-columns:1fr 1fr;}
+  .analytics-row-stats > .analytics-panel:nth-child(3){grid-column:1 / -1;}
+  @media(max-width:960px){ .analytics-row-stats{grid-template-columns:1fr;} }
+  @media(max-width:860px){ .analytics-row{padding:18px 20px 0;} }
+  .period-bar{max-width:1200px; margin:0 auto; padding:22px 40px 0; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;}
+  .period-bar h2{font-family:'Bricolage Grotesque',sans-serif; font-size:17px; font-weight:600; margin:0;}
+  .period-chips{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .period-label{font-size:12px; color:var(--muted); margin-right:4px;}
+  .period-chip{margin:0; width:auto; box-shadow:none; font:inherit; font-size:12.5px; font-weight:600; padding:7px 13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text);}
+  .period-chip:hover{background:var(--panel); border-color:var(--accent); box-shadow:none;}
+  .period-chip.active, .period-chip.active:hover{background:var(--accent); border-color:var(--accent); color:#0F1030;}
+  .top-senders-row{max-width:1200px; margin:0 auto; padding:16px 40px 48px;}
+  .top-senders{width:100%; border-collapse:collapse; font-size:13px;}
+  .top-senders th{font-family:'JetBrains Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); font-weight:600; text-align:left; padding:0 8px 8px;}
+  .top-senders td{padding:10px 8px; border-top:1px solid var(--line); color:var(--text);}
+  .top-senders td.num{font-family:'JetBrains Mono',monospace;}
+  .top-senders .sender{overflow-wrap:anywhere;}
+  @media(max-width:860px){ .period-bar{padding:18px 20px 0;} .top-senders-row{padding:16px 20px 40px;} .top-senders .col-canal{display:none;} }
   .analytics-panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 22px; backdrop-filter:blur(10px); min-width:0;}
   .analytics-panel h3{font-family:'Bricolage Grotesque',sans-serif; font-size:13.5px; margin:0 0 16px; font-weight:600; color:var(--text);}
   .donut-wrap{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
@@ -187,10 +193,27 @@
   .analytics-empty{color:var(--muted-dim); font-size:12px; font-family:'JetBrains Mono',monospace; text-align:center; padding:30px 0;}
 
   .campaign-row{max-width:1200px; margin:0 auto; padding:20px 40px 0;}
-  .campaign-card{background:linear-gradient(135deg, rgba(255,90,60,0.09), rgba(255,90,60,0.02)); border:1px solid rgba(255,90,60,0.35); border-radius:12px; padding:16px 20px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;}
-  .campaign-domain{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--danger); font-weight:500; overflow-wrap:anywhere;}
-  .campaign-meta{font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--muted); display:flex; gap:16px; flex-wrap:wrap;}
-  .campaign-tag{background:rgba(255,90,60,0.15); color:var(--danger); font-size:10.5px; padding:3px 8px; border-radius:12px; margin-left:8px;}
+  .camp-list{list-style:none; margin:14px 0 0; padding:0; border-top:1px solid var(--line);}
+  .camp-item{border-bottom:1px solid var(--line);}
+  .camp-item > details > summary{list-style:none; cursor:pointer; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; padding:12px 4px;}
+  .camp-item > details > summary::-webkit-details-marker{display:none;}
+  .camp-item > details > summary:hover{background:color-mix(in srgb, var(--text) 4%, transparent);}
+  .camp-niveau{font-size:11px; font-weight:600; padding:2px 8px; border-radius:4px; white-space:nowrap; border:1px solid currentColor; min-width:64px; text-align:center;}
+  .camp-niveau.eleve{color:var(--danger);}
+  .camp-niveau.modere{color:var(--muted); border-color:var(--line);}
+  .camp-main{min-width:0;}
+  .camp-domain{display:block; font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .camp-meta{display:block; font-size:12px; color:var(--muted); margin-top:3px;}
+  .camp-variantes{font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px; margin-left:8px; white-space:nowrap;}
+  .camp-chevron{color:var(--muted-dim); transition:transform .15s ease;}
+  .camp-item > details[open] .camp-chevron{transform:rotate(90deg);}
+  .camp-detail{padding:2px 4px 14px 4px; font-size:12.5px; color:var(--muted);}
+  .camp-detail h4{font-size:11.5px; font-weight:600; color:var(--muted); margin:10px 0 4px;}
+  .camp-detail ul{list-style:none; margin:0; padding:0;}
+  .camp-detail li{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text); padding:3px 0; overflow-wrap:anywhere;}
+  .camp-plus{margin-top:12px; background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:7px 14px; font:inherit; font-size:12.5px; cursor:pointer;}
+  .camp-plus:hover{border-color:var(--muted);}
+  @media(max-width:600px){ .camp-item > details > summary{grid-template-columns:minmax(0,1fr) auto; gap:6px 10px;} .camp-niveau{grid-column:1; justify-self:start;} .camp-main{grid-column:1 / -1; grid-row:2;} .camp-chevron{grid-column:2; grid-row:1;} }
 
   .panel{
     background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px;
@@ -363,16 +386,16 @@
   <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <img src="/static/img/logo.png" alt="FishGuard">
-      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></span>
+      <img src="/static/img/logo-marque.png" alt="FishGuard">
+      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span><small class="fg-slogan">On ne mord plus à l'hameçon</small></span>
     </div>
 
     <div class="sidebar-section-label">Surveillance</div>
-    <a href="/" class="nav-link active">
+    <a href="/" class="nav-link{% if page != 'stats' %} active{% endif %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
       <span class="nav-link-label">Dashboard</span>
     </a>
-    <a href="#analyticsSection" class="nav-link">
+    <a href="/statistiques" class="nav-link{% if page == 'stats' %} active{% endif %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
       <span class="nav-link-label">Statistiques</span>
     </a>
@@ -436,22 +459,39 @@
       <button class="mobile-menu-btn" onclick="openMobileSidebar()" aria-label="Ouvrir le menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
-      <div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
+      <img class="fg-marque-mobile" src="/static/img/logo-marque.png" alt=""><div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
     </div>
 
     <div class="page-header">
       <div class="page-header-brand">
-        <img class="page-logo" src="/static/img/logo.png" alt="FishGuard">
+        <img class="page-logo" src="/static/img/logo-marque.png" alt="FishGuard">
         <div>
+          {% if page == "stats" %}
+          <h1 class="welcome-title">Statistiques</h1>
+          <div class="welcome-sub">Comment évoluent les menaces sur votre compte, période par période.</div>
+          {% else %}
           <h1 class="welcome-title">Bienvenue, <span class="welcome-name">{{ user_name or "vous" }}</span></h1>
           <div class="welcome-sub">Voici l'activité de sécurité surveillée sur votre compte.</div>
+          {% endif %}
         </div>
       </div>
       <div class="status-pill-header">
-        <span class="dot"></span> MOTEUR ACTIF — surveillance en temps réel
+        <span class="dot"></span> Surveillance active
       </div>
     </div>
 
+{% if page == "stats" %}
+<div class="period-bar">
+  <h2>Analyse détaillée</h2>
+  <div class="period-chips" role="group" aria-label="Période">
+    <span class="period-label">Période</span>
+    <button type="button" class="period-chip" data-days="7">7 jours</button>
+    <button type="button" class="period-chip active" data-days="30">30 jours</button>
+    <button type="button" class="period-chip" data-days="90">90 jours</button>
+    <button type="button" class="period-chip" data-days="0">Tout</button>
+  </div>
+</div>
+{% endif %}
 <div class="stats-row" id="statsRow">
   <div class="stat-card" style="--stat-accent: var(--accent)" title="Nombre total de messages passés dans le moteur de détection">
     <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
@@ -475,6 +515,7 @@
   </div>
 </div>
 
+{% if page != "stats" %}
 <div class="sonar-row" id="sonarSection">
   <div class="sonar-panel">
     <div class="sonar-radar" id="sonarRadar" aria-label="Sonar des menaces récentes">
@@ -492,7 +533,31 @@
   </div>
 </div>
 
-<div class="analytics-row" id="analyticsSection">
+{% if vigilance %}{% set vn = vigilance.niveau %}
+<section class="panel vg-panel" id="vigilanceSection" style="padding:20px 24px;">
+  <h2>Ton score de vigilance</h2>
+  <div class="desc">Il monte quand tu réponds au quiz après une arnaque et quand tu signales une arnaque. Il ne dépend que de toi : pas de classement.</div>
+  <div class="vg-perso">
+    <div class="vg-perso-score"><b>{{ vigilance.points }}</b><span>points</span></div>
+    <div>
+      <div class="vg-niveau"><strong>{{ vn.nom }}</strong>
+        <span>{% if vn.suivant %}{{ vn.suivant - vigilance.points }} pts avant « {{ vn.suivant_nom }} »{% else %}Niveau maximal{% endif %}</span></div>
+      <div class="vg-jauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ vn.progression }}" aria-label="Progression vers le niveau suivant"><i style="--p:{{ vn.progression }}%"></i></div>
+    </div>
+    <div class="vg-detail">
+      <div><b>{% if vigilance.quiz.taux is not none %}{{ vigilance.quiz.taux }} %{% else %}–{% endif %}</b><span>de bonnes réponses au quiz</span></div>
+      <div><b>{{ vigilance.signalements.total }}</b><span>arnaque{% if vigilance.signalements.total > 1 %}s{% endif %} signalée{% if vigilance.signalements.total > 1 %}s{% endif %}</span></div>
+      <div><b>{{ vigilance.signalements.confirmes }}</b><span>signalement{% if vigilance.signalements.confirmes > 1 %}s{% endif %} confirmé{% if vigilance.signalements.confirmes > 1 %}s{% endif %}</span></div>
+    </div>
+    {% if vigilance.points == 0 %}<p class="vg-astuce">Pour commencer : <a href="/check-message">vérifie un message</a> suspect et réponds au mini-quiz qui suit le verdict.</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% endif %}
+
+{% if page == "stats" %}
+<div class="analytics-row analytics-row-stats" id="analyticsSection">
   <div class="analytics-panel">
     <h3>Répartition des menaces</h3>
     <div id="donutChart"><div class="analytics-empty">Pas encore de données</div></div>
@@ -502,15 +567,23 @@
     <div id="channelBars"><div class="analytics-empty">Pas encore de données</div></div>
   </div>
   <div class="analytics-panel">
-    <h3>Tendance — 14 derniers jours</h3>
+    <h3 id="timelineTitle">Tendance — 30 derniers jours</h3>
     <div id="timelineChart"><div class="analytics-empty">Pas encore de données</div></div>
   </div>
 </div>
 
+<div class="top-senders-row">
+  <div class="analytics-panel">
+    <h3>Expéditeurs les plus dangereux</h3>
+    <div id="topSenders"><div class="analytics-empty">Pas encore de données</div></div>
+  </div>
+</div>
+{% else %}
+
 <div class="campaign-row" id="campaignRow" style="display:none;">
   <div class="panel" style="padding:20px 24px;">
-    <h2><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 6.9 17.2"/><path d="M12 2a10 10 0 0 1 9.5 7"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/></svg> Threat Intelligence — Campagnes actives</h2>
-    <div class="desc">Domaines malveillants vus chez plusieurs expéditeurs différents ou sous plusieurs variantes typosquattées — signe d'une attaque coordonnée, pas d'un incident isolé.</div>
+    <h2>Campagnes détectées</h2>
+    <div class="desc">Le même lien piégé a été envoyé par plusieurs expéditeurs différents : c'est le signe d'une arnaque organisée, pas d'un message isolé.</div>
     <div id="campaignList"></div>
   </div>
 </div>
@@ -546,9 +619,9 @@
       </select>
       <select id="filterLabel" onchange="resetAndReload()">
         <option value="">Tous les niveaux de risque</option>
-        <option value="PHISHING">🔴 Phishing</option>
-        <option value="SUSPECT">🟠 Suspect</option>
-        <option value="LEGITIME">🟢 Légitime</option>
+        <option value="PHISHING">Arnaque</option>
+        <option value="SUSPECT">Douteux</option>
+        <option value="LEGITIME">Sûr</option>
       </select>
       <input type="date" id="filterDate" onchange="resetAndReload()">
       <button class="filter-clear" onclick="clearFilters()">Réinitialiser</button>
@@ -558,6 +631,7 @@
     <button class="load-more" id="loadMoreBtn" onclick="loadMore()" style="display:none;">Voir plus</button>
   </div>
 </main>
+{% endif %}
 
 <footer>FishGuard — on ne mord plus à l'hameçon<br><span style="font-size:12px;"><a href="/conditions" style="color:inherit;">Conditions</a> · <a href="/confidentialite" style="color:inherit;">Confidentialité</a> · <a href="/mentions-legales" style="color:inherit;">Mentions légales</a></span></footer>
   </div><!-- /content-area -->
@@ -607,11 +681,8 @@ function closeMobileSidebar(){
    Thème clair / sombre
    ========================================================= */
 function toggleTheme(){
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('fishguard-theme', next);
-  window.dispatchEvent(new CustomEvent('fishguard-theme-changed', {detail: next}));
+  // Lune/soleil : dernier theme sombre ou clair choisi (voir _theme.html).
+  if(window.fgTheme) window.fgTheme.basculer();
 }
 
 /* =========================================================
@@ -620,226 +691,7 @@ function toggleTheme(){
    et au logo, en arrière-plan pur (pointer-events désactivés,
    n'interfère jamais avec l'usage du tableau de bord).
    ========================================================= */
-(function(){
-  const canvas = document.getElementById('oceanBg');
-  const ctx = canvas.getContext('2d');
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  let W, H, DPR;
-  function resize(){
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.width = window.innerWidth * DPR;
-    H = canvas.height = window.innerHeight * DPR;
-    canvas.style.width = window.innerWidth + 'px';
-    canvas.style.height = window.innerHeight + 'px';
-    ctx.setTransform(DPR,0,0,DPR,0,0);
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  function isLight(){ return document.documentElement.getAttribute('data-theme') === 'light'; }
-  function fishColors(){
-    return isLight()
-      ? ['#2B2C8C', '#127A63', '#4B47B8', '#1E8A6A']   // plus saturé/sombre pour rester lisible sur fond clair
-      : ['#4FE0C2', '#7FE9D4', '#C9C6FF', '#9D98FF'];
-  }
-  function hookColor(){ return isLight() ? '#B5650D' : '#FFC53D'; }
-
-  const FISH_COUNT = window.innerWidth < 720 ? 5 : 9;
-
-  function makeFish(){
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const colors = fishColors();
-    return {
-      x: Math.random() * window.innerWidth,
-      y: 60 + Math.random() * (window.innerHeight - 160),
-      size: 11 + Math.random() * 10,
-      speed: (0.18 + Math.random() * 0.28) * dir,
-      dir,
-      color: colors[Math.floor(Math.random()*colors.length)],
-      wob: Math.random() * Math.PI * 2,
-      opacity: (isLight() ? 0.14 : 0.20) + Math.random() * 0.12,
-      caught: false,
-    };
-  }
-
-  let fish = Array.from({length: FISH_COUNT}, makeFish);
-
-  // Recolore l'ensemble des poissons existants quand le theme change,
-  // sans interrompre l'animation en cours.
-  window.addEventListener('fishguard-theme-changed', () => {
-    const colors = fishColors();
-    fish.forEach(f => { f.color = colors[Math.floor(Math.random()*colors.length)]; });
-  });
-
-  // Hameçon : descend lentement, "attrape" un poisson proche, puis remonte.
-  let hook = null;
-  function spawnHook(){
-    const target = fish[Math.floor(Math.random()*fish.length)];
-    if(!target || target.caught) return;
-    hook = {
-      x: target.x,
-      y: -40,
-      state: 'down', // down -> catch -> up
-      targetY: target.y,
-      target,
-      t: 0,
-    };
-  }
-
-  function drawFish(f){
-    ctx.save();
-    ctx.translate(f.x, f.y + Math.sin(f.wob) * 4);
-    ctx.scale(f.dir, 1);
-    ctx.globalAlpha = f.opacity;
-    ctx.fillStyle = f.color;
-    // corps
-    ctx.beginPath();
-    ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // queue
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.9, 0);
-    ctx.lineTo(-f.size * 1.5, -f.size * 0.5);
-    ctx.lineTo(-f.size * 1.5, f.size * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    // nageoire dorsale (rappel du logo)
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.05, -f.size * 0.45);
-    ctx.lineTo(f.size * 0.15, -f.size * 0.95);
-    ctx.lineTo(f.size * 0.35, -f.size * 0.4);
-    ctx.closePath();
-    ctx.fill();
-    // oeil
-    ctx.globalAlpha = f.opacity * 1.6;
-    ctx.beginPath();
-    ctx.arc(f.size * 0.45, -f.size * 0.08, f.size * 0.09, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawSplash(x, y, t){
-    const r = 4 + t * 1.8;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, (isLight() ? 0.32 : 0.28) - t * 0.02);
-    ctx.strokeStyle = hookColor();
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawHook(h){
-    ctx.save();
-    // ligne de peche : un peu plus marquée pour qu'on suive bien sa trajectoire
-    ctx.globalAlpha = isLight() ? 0.42 : 0.38;
-    ctx.strokeStyle = hookColor();
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(h.x, 0);
-    ctx.lineTo(h.x, h.y);
-    ctx.stroke();
-    // hameçon : visible mais mesuré
-    ctx.globalAlpha = isLight() ? 0.45 : 0.5;
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(h.x, h.y + 6, 6, 0.3, Math.PI * 1.35);
-    ctx.stroke();
-    // pointe (petit trait pour lire clairement la forme d'hameçon)
-    ctx.beginPath();
-    ctx.moveTo(h.x - 5.5, h.y + 3.5);
-    ctx.lineTo(h.x - 6.5, h.y - 0.5);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Poisson accroché : suit desormais l'hamecon pendant qu'il remonte,
-  // au lieu de disparaitre instantanement. Se debat un peu (wiggle) et
-  // bascule progressivement à la verticale pour donner l'impression
-  // d'etre tiré hors de l'eau.
-  function drawCaughtFish(f, h){
-    const wiggle = Math.sin(h.t * 0.45) * (h.state === 'up' ? 5 : 9);
-    const tilt = h.state === 'up' ? Math.PI / 2.3 : Math.PI / 8;
-    ctx.save();
-    ctx.translate(h.x + wiggle, h.y + 9);
-    ctx.rotate(tilt * f.dir);
-    ctx.scale(f.dir, 1);
-    ctx.globalAlpha = Math.min(f.opacity * 1.6, 0.55);
-    ctx.fillStyle = f.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.9, 0);
-    ctx.lineTo(-f.size * 1.5, -f.size * 0.5);
-    ctx.lineTo(-f.size * 1.5, f.size * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  let lastHookAttempt = 0;
-
-  function tick(ts){
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-    fish.forEach(f => {
-      if(f.caught) return;
-      f.x += f.speed;
-      f.wob += 0.02;
-      if(f.x < -30) f.x = window.innerWidth + 30;
-      if(f.x > window.innerWidth + 30) f.x = -30;
-      drawFish(f);
-    });
-
-    if(hook){
-      if(hook.state === 'down'){
-        hook.y += 1.8;
-        if(hook.y >= hook.targetY){
-          hook.state = 'catch';
-          hook.target.caught = true;
-          hook.t = 0;
-        }
-      } else if(hook.state === 'catch'){
-        hook.t += 1;
-        drawSplash(hook.x, hook.y, hook.t);
-        if(hook.t > 18){ hook.state = 'up'; }
-      } else if(hook.state === 'up'){
-        hook.y -= 2.4;
-        hook.t += 1;
-        if(hook.y <= -40){
-          const idx = fish.indexOf(hook.target);
-          if(idx !== -1) fish[idx] = makeFish();
-          hook = null;
-        }
-      }
-      if(hook){
-        if(hook.state === 'catch' || hook.state === 'up'){
-          drawCaughtFish(hook.target, hook);
-        }
-        drawHook(hook);
-      }
-    }
-
-    if(!prefersReducedMotion){
-      if(!hook && ts - lastHookAttempt > 4000 + Math.random()*3500){
-        lastHookAttempt = ts;
-        spawnHook();
-      }
-      requestAnimationFrame(tick);
-    }
-  }
-
-  if(!prefersReducedMotion){
-    requestAnimationFrame(tick);
-  } else {
-    // Etat statique respectueux de prefers-reduced-motion : un seul rendu, pas de boucle.
-    fish.forEach(drawFish);
-  }
-})();
+/* Fond sous-marin : voir static/js/ocean.js (charge par _theme.html). */
 
 /* ========================================================= 
    Logique du tableau de bord (inchangée)
@@ -858,6 +710,12 @@ async function analyze(){
   loadFeed();
 }
 
+// Libelles affiches : les etiquettes internes (PHISHING...) restent dans les donnees.
+const LABEL_FR = {PHISHING:'Arnaque', SUSPECT:'Douteux', LEGITIME:'Sûr'};
+const CHANNEL_FR = {'sms':'SMS', 'whatsapp':'WhatsApp', 'email':'Email', 'message-check':'Vérification manuelle',
+  'url-check':'Lien vérifié', 'web-link':'Lien', 'qr':'QR code', 'autre':'Autre'};
+function labelFr(l){ return LABEL_FR[l] || l; }
+function channelFr(c){ return CHANNEL_FR[String(c || '').toLowerCase()] || c; }
 function colorFor(label){
   if(label === 'PHISHING') return 'var(--danger)';
   if(label === 'SUSPECT') return 'var(--warn)';
@@ -886,8 +744,13 @@ function setStat(id, value, suffix){
   })(t0);
 }
 
+// Page affichee ("dashboard" ou "stats") et periode choisie sur Statistiques.
+const PAGE = {{ page|tojson }};
+let periodDays = 30;
+function periodQuery(){ return PAGE === 'stats' ? `?days=${periodDays}` : ''; }
+
 async function loadStats(){
-  const res = await fetch('/api/stats');
+  const res = await fetch('/api/stats' + periodQuery());
   const s = await res.json();
   setStat('statTotal', s.total);
   setStat('statThreatPct', s.threat_pct, '%');
@@ -980,9 +843,9 @@ async function loadFeed(){
     <details class="feed-item" data-feed-id="${it.id}" ${openIds.has(String(it.id)) ? 'open' : ''}>
       <summary class="feed-summary">
         <svg class="feed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
-        <span class="badge ${it.label}">${it.label} · ${(it.score*100).toFixed(0)}%</span>
+        <span class="badge ${it.label}">${labelFr(it.label)}</span><span class="fg-score"><span class="fg-mini" style="--c:${colorFor(it.label)}"><i style="width:${(it.score*100).toFixed(0)}%"></i></span>${(it.score*100).toFixed(0)}</span>
         <span class="feed-preview">${escapeHtml(it.text).slice(0,120)}</span>
-        <span class="meta">${it.channel.toUpperCase()} · ${it.timestamp}</span>
+        <span class="meta">${escapeHtml(channelFr(it.channel))}, ${it.timestamp}</span>
       </summary>
       <div class="feed-details">
         <div class="feed-top">
@@ -993,9 +856,9 @@ async function loadFeed(){
         <ul class="reasons">${it.reasons.map(r => `<li>• ${escapeHtml(r)}</li>`).join('')}</ul>
         <div class="feed-actions">
           ${it.corrected
-            ? `<span class="corrected-tag">✓ corrigé manuellement en ${it.label}</span>`
-            : `<button class="action-btn" onclick="sendFeedback(${it.id}, 'PHISHING')">Marquer PHISHING</button>
-               <button class="action-btn" onclick="sendFeedback(${it.id}, 'LEGITIME')">Marquer LÉGITIME</button>`
+            ? `<span class="corrected-tag">✓ corrigé manuellement : ${labelFr(it.label)}</span>`
+            : `<button class="action-btn" onclick="sendFeedback(${it.id}, 'PHISHING')">C'est une arnaque</button>
+               <button class="action-btn" onclick="sendFeedback(${it.id}, 'LEGITIME')">Ce n'est pas une arnaque</button>`
           }
         </div>
       </div>
@@ -1015,17 +878,61 @@ function escapeHtml(s){
   return d.innerHTML;
 }
 
-function buildCampaignDetails(senders){
-  if(!senders || senders.length === 0){
-    return '<div style="color:var(--muted-dim); font-size:12px; padding:8px 0 2px;">Aucun expéditeur enregistré pour cette campagne.</div>';
-  }
-  const items = senders.map(s => `
-    <li style="display:flex; align-items:center; gap:9px; padding:8px 2px; border-bottom:1px solid var(--line);">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto;"><path d="M3 6.5 12 13l9-6.5"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
-      <span style="font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--text); word-break:break-all;">${escapeHtml(s)}</span>
-    </li>
-  `).join('');
-  return `<ul style="list-style:none; margin:10px 0 0; padding:0;">${items}</ul>`;
+const CAMP_VISIBLES = 3;
+let campVoirTout = false;
+const MOIS_COURTS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+
+// Coupe le milieu d'un domaine trop long : la fin (le vrai site) reste lisible.
+function raccourcirDomaine(d){
+  if(d.length <= 44) return d;
+  return d.slice(0, 14) + '…' + d.slice(-28);
+}
+
+function formatPeriode(debut, fin){
+  const jour = t => { const [a, m, j] = t.slice(0, 10).split('-'); return `${parseInt(j, 10)} ${MOIS_COURTS[parseInt(m, 10) - 1]}`; };
+  const heure = t => t.slice(11, 16);
+  if(!debut) return '';
+  if(debut.slice(0, 10) === fin.slice(0, 10)) return `${jour(debut)}, ${heure(debut)} – ${heure(fin)}`;
+  return `${jour(debut)} – ${jour(fin)}`;
+}
+
+function niveauCampagne(c){
+  return (c.sender_count >= 5 || c.occurrences >= 20) ? ['eleve', 'Élevé'] : ['modere', 'Modéré'];
+}
+
+function pluriel(n, mot){ return `${n} ${mot}${n > 1 ? 's' : ''}`; }
+
+function renderCampagne(c){
+  const domaines = c.domains && c.domains.length ? c.domains : [c.domain];
+  const [niv, nivTexte] = niveauCampagne(c);
+  const variantes = domaines.length > 1 ? `<span class="camp-variantes">+${pluriel(domaines.length - 1, 'variante')}</span>` : '';
+  const listeDomaines = domaines.length > 1
+    ? `<h4>Variantes du lien</h4><ul>${domaines.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
+    : `<h4>Lien complet</h4><ul><li>${escapeHtml(domaines[0])}</li></ul>`;
+  const senders = c.senders || [];
+  const listeExp = senders.length
+    ? `<h4>Expéditeurs</h4><ul>${senders.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`
+    : '';
+  return `
+    <li class="camp-item">
+      <details data-campaign-key="${escapeHtml(c.domain)}">
+        <summary>
+          <span class="camp-niveau ${niv}">${nivTexte}</span>
+          <span class="camp-main">
+            <span class="camp-domain" title="${escapeHtml(domaines[0])}">${escapeHtml(raccourcirDomaine(domaines[0]))}${variantes}</span>
+            <span class="camp-meta">${pluriel(c.sender_count, 'expéditeur')} · reçu ${c.occurrences} fois · ${formatPeriode(c.first_seen, c.last_seen)}</span>
+          </span>
+          <svg class="camp-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </summary>
+        <div class="camp-detail">${listeDomaines}${listeExp}</div>
+      </details>
+    </li>`;
+}
+
+function toggleCampagnes(){
+  campVoirTout = !campVoirTout;
+  lastCampaignsSnapshot = null;
+  loadCampaigns();
 }
 
 let lastCampaignsSnapshot = null;
@@ -1054,25 +961,11 @@ async function loadCampaigns(){
   list.querySelectorAll('details[open]').forEach(d => openDomains.add(d.dataset.campaignKey));
   lastCampaignsSnapshot = snapshot;
 
-  list.innerHTML = campaigns.map(c => `
-    <div class="campaign-card" style="display:block;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <span class="campaign-domain">${escapeHtml(c.domain)}</span>
-          ${c.variant_cluster ? '<span class="campaign-tag">variantes typosquat</span>' : ''}
-        </div>
-        <div class="campaign-meta">
-          <span>${c.sender_count} expéditeur(s)</span>
-          <span>${c.occurrences} occurrence(s)</span>
-          <span>${c.first_seen} → ${c.last_seen}</span>
-        </div>
-      </div>
-      <details style="margin-top:10px;" data-campaign-key="${escapeHtml(c.domain)}" ${openDomains.has(c.domain) ? 'open' : ''}>
-        <summary style="cursor:pointer; font-size:11.5px; color:var(--accent); user-select:none;">Voir les expéditeurs concernés (${c.sender_count})</summary>
-        ${buildCampaignDetails(c.senders || [])}
-      </details>
-    </div>
-  `).join('');
+  const visibles = campVoirTout ? campaigns : campaigns.slice(0, CAMP_VISIBLES);
+  const reste = campaigns.length - CAMP_VISIBLES;
+  list.innerHTML = `<ul class="camp-list">${visibles.map(renderCampagne).join('')}</ul>`
+    + (reste > 0 ? `<button class="camp-plus" onclick="toggleCampagnes()">${campVoirTout ? 'Réduire' : 'Voir ' + (reste > 1 ? 'les ' + reste + ' autres' : 'l\'autre campagne')}</button>` : '');
+  list.querySelectorAll('details').forEach(d => { if(openDomains.has(d.dataset.campaignKey)) d.open = true; });
 }
 
 /* ---------------------------------------------------------
@@ -1105,7 +998,7 @@ function renderDonut(byLabel){
   const legend = segs.map(s => `
     <div class="legend-item">
       <span class="legend-dot" style="background:var(${s.var})"></span>
-      <span>${s.key}</span>
+      <span>${labelFr(s.key)}</span>
       <span class="legend-val">${s.val} · ${total ? Math.round(s.val/total*100) : 0}%</span>
     </div>
   `).join('');
@@ -1116,7 +1009,7 @@ function renderDonut(byLabel){
         <circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="14"/>
         ${arcs}
         <text x="60" y="57" text-anchor="middle" class="donut-center-label">${total}</text>
-        <text x="60" y="71" text-anchor="middle" class="donut-center-sub">ANALYSÉS</text>
+        <text x="60" y="71" text-anchor="middle" class="donut-center-sub">analysés</text>
       </svg>
       <div class="legend">${legend}</div>
     </div>
@@ -1134,7 +1027,7 @@ function renderChannelBars(byChannel){
     return `
       <div class="channel-bar-row">
         <div class="channel-bar-top">
-          <span class="channel-bar-name">${escapeHtml(c.channel)}</span>
+          <span class="channel-bar-name">${escapeHtml(channelFr(c.channel))}</span>
           <span class="channel-bar-meta">${c.threat_pct}% · ${c.total} msg</span>
         </div>
         <div class="channel-bar-track">
@@ -1152,7 +1045,10 @@ function renderTimeline(timeline){
     el.innerHTML = '<div class="analytics-empty">Pas encore de données</div>';
     return;
   }
-  const W = 300, H = 110, PAD = 8;
+  // Graphique pleine largeur : la largeur du dessin suit celle du panneau,
+  // pour garder des textes lisibles sur ordinateur comme sur telephone.
+  const W = Math.round(Math.max(280, Math.min(1000, el.clientWidth || 1000)));
+  const H = W < 600 ? 150 : 200, PAD = 10;
   const max = Math.max(...timeline.map(t => t.count), 1);
   const stepX = timeline.length > 1 ? (W - 2*PAD) / (timeline.length - 1) : 0;
   const pts = timeline.map((t,i) => {
@@ -1162,7 +1058,8 @@ function renderTimeline(timeline){
   });
   const line = pts.map(p => p.join(',')).join(' ');
   const area = `${PAD},${H-PAD} ${line} ${pts[pts.length-1][0]},${H-PAD}`;
-  const dots = pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" style="fill:var(--accent-2)"/>`).join('');
+  const dotR = pts.length > 45 ? 0 : 3.5;
+  const dots = dotR ? pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${dotR}" style="fill:var(--accent-2)"/>`).join('') : '';
   const firstLabel = timeline[0].date.slice(5);
   const lastLabel = timeline[timeline.length-1].date.slice(5);
 
@@ -1175,26 +1072,61 @@ function renderTimeline(timeline){
         </linearGradient>
       </defs>
       <polygon points="${area}" fill="url(#tlGrad)"/>
-      <polyline points="${line}" fill="none" style="stroke:var(--accent-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline points="${line}" fill="none" style="stroke:var(--accent-2)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
-      <text x="${PAD}" y="${H+14}" font-size="9" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${firstLabel}</text>
-      <text x="${W-PAD}" y="${H+14}" text-anchor="end" font-size="9" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${lastLabel}</text>
+      <text x="${PAD}" y="${H+16}" font-size="12" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${firstLabel}</text>
+      <text x="${W-PAD}" y="${H+16}" text-anchor="end" font-size="12" style="fill:var(--muted-dim)" font-family="'JetBrains Mono',monospace">${lastLabel}</text>
     </svg>
   `;
 }
 
+function renderTopSenders(rows){
+  const el = document.getElementById('topSenders');
+  if(!rows || !rows.length){
+    el.innerHTML = '<div class="analytics-empty">Aucune arnaque sur cette période.</div>';
+    return;
+  }
+  el.innerHTML = `<table class="top-senders">
+    <thead><tr><th>Expéditeur</th><th class="col-canal">Canal</th><th>Messages</th><th>Arnaques</th><th>Douteux</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td class="sender">${escapeHtml(r.sender || 'inconnu')}</td>
+      <td class="col-canal">${escapeHtml(channelFr(r.channel) || '')}</td>
+      <td class="num">${r.total}</td>
+      <td class="num" style="color:var(--danger); font-weight:700">${r.phishing}</td>
+      <td class="num" style="color:var(--warn); font-weight:700">${r.suspect}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+let lastAnalyticsSnapshot = null;
 async function loadAnalytics(){
-  const res = await fetch('/api/analytics');
+  const res = await fetch('/api/analytics' + periodQuery());
   const data = await res.json();
+  const snap = JSON.stringify(data);
+  if(snap === lastAnalyticsSnapshot) return;   // evite de redessiner toutes les 4 s
+  lastAnalyticsSnapshot = snap;
   renderDonut(data.by_label);
   renderChannelBars(data.by_channel);
   renderTimeline(data.timeline);
+  renderTopSenders(data.top_senders);
+  document.getElementById('timelineTitle').textContent =
+    periodDays ? `Tendance — ${periodDays} derniers jours` : 'Tendance — tout l\'historique';
 }
 
-loadFeed();
-loadStats();
-loadCampaigns();
-loadAnalytics();
+if(PAGE === 'stats'){
+  document.querySelectorAll('.period-chip').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.period-chip').forEach(b => b.classList.toggle('active', b === btn));
+    periodDays = Number(btn.dataset.days);
+    loadStats();
+    loadAnalytics();
+  }));
+  loadStats();
+  loadAnalytics();
+  setInterval(() => { loadStats(); loadAnalytics(); }, 4000);
+} else {
+  loadFeed();
+  loadStats();
+  loadCampaigns();
+}
 
 // ---------- Sonar des menaces : les 12 dernieres analyses de l'utilisateur ----------
 // Chaque message suspect devient un echo. L'angle vient de son identifiant (stable
@@ -1236,13 +1168,13 @@ async function loadSonar(){
     return `<div class="sonar-item ${cls}${isNew}"><time>${escapeHtml(hour)}</time><span>${escapeHtml((it.text || '').replace(/\s+/g, ' ').slice(0, 90))}</span><b>${tag}</b></div>`;
   }).join('');
 }
-loadSonar();
+if(PAGE !== 'stats') loadSonar();
 // Le sonar s'arrete quand il sort de l'ecran (batterie des petits telephones).
-if('IntersectionObserver' in window){
+if(PAGE !== 'stats' && 'IntersectionObserver' in window){
   const sr = document.getElementById('sonarRadar');
   new IntersectionObserver(es => es.forEach(e => sr.classList.toggle('paused', !e.isIntersecting))).observe(sr);
 }
-setInterval(() => { loadFeed(); loadStats(); loadCampaigns(); loadAnalytics(); loadSonar(); }, 4000);
+if(PAGE !== 'stats') setInterval(() => { loadFeed(); loadStats(); loadCampaigns(); loadSonar(); }, 4000);
 </script>
 
 </body>

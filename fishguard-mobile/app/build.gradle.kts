@@ -12,8 +12,8 @@ android {
         applicationId = "com.fishguard.mobile"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     buildFeatures {
@@ -29,6 +29,13 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "2g" }
+        }
     }
 
     buildTypes {
@@ -66,7 +73,18 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Reconnaissance vocale 100% hors ligne (aucune donnée envoyée à un serveur).
-    implementation("org.vosk:vosk-android:0.3.40")
+    // org.vosk:vosk-android:0.3.40 n'existe sur aucun dépôt : le projet ne
+    // compilait pas. Paquet officiel publié sur Maven Central :
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+
+    // Lecture des QR codes (écran Vérifier).
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Captures d'écran des écrans Compose sans émulateur (voir ScreenshotTest).
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

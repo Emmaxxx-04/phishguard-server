@@ -1,0 +1,92 @@
+{% extends "_org_base.html" %}
+{% block title %}Passer à {{ plan.name }}{% endblock %}
+{% block content %}
+<style>
+  .co{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:18px; align-items:start;}
+  .co-durees{display:grid; gap:10px; margin-top:6px;}
+  .co-duree{display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); cursor:pointer; text-transform:none; letter-spacing:0; font-family:inherit; font-size:13.5px; color:var(--text); margin:0;}
+  .co-duree input{width:auto; accent-color:var(--accent); margin:0;}
+  .co-duree:has(input:checked){border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset;}
+  .co-duree .d{flex:1;}
+  .co-duree .m{font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--muted);}
+  .co-total{display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); margin-top:18px; padding-top:14px;}
+  .co-total .v{font-size:24px; font-weight:700; color:var(--accent);}
+  .co-moyens{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 16px;}
+  .co-moyen{display:inline-flex; align-items:center; gap:7px; padding:7px 11px; border:1px solid var(--line); border-radius:9px; font-size:12.5px; font-weight:600; background:var(--panel-2);}
+  .co-moyen i{width:9px; height:9px; border-radius:50%; display:inline-block;}
+  .co-pay{width:100%; padding:14px 18px; font-size:15px;}
+  .co-note{font-size:12px; color:var(--muted); line-height:1.55; margin:12px 0 0;}
+  .co-test{border:1px dashed var(--warn); color:var(--warn); background:rgba(255,176,32,.07); border-radius:10px; padding:10px 14px; font-size:12.5px; margin-bottom:16px; line-height:1.5;}
+  .co-recap ul{padding-left:18px; margin:10px 0 0; font-size:13px; color:var(--muted); line-height:1.7;}
+  .co-back{font-size:13px; color:var(--muted); text-decoration:none;}
+  @media(max-width:900px){ .co{grid-template-columns:1fr;} }
+</style>
+
+<a class="co-back" href="/entreprise/{{ org.id }}?onglet=abonnement">← Retour à l'abonnement</a>
+<h1 style="margin-top:12px;">Passer au palier {{ plan.name }}</h1>
+<p class="lead">Pour <strong>{{ org.name }}</strong>{% if current.name != plan.name %}, actuellement sur {{ current.name }}{% endif %}. Le palier s'active dès que le paiement est confirmé.</p>
+
+{% if error %}<div class="alert err" role="alert">{{ error }}</div>{% endif %}
+
+{% if provider %}
+<form method="POST" action="/entreprise/{{ org.id }}/abonnement/payer" class="co">
+  <input type="hidden" name="palier" value="{{ plan_code }}">
+  <section class="panel co-recap">
+    <h2>Votre commande</h2>
+    <p class="desc">{{ plan.tagline }}</p>
+    <label>Durée</label>
+    <div class="co-durees">
+      {% for m in periods %}
+      <label class="co-duree">
+        <input type="radio" name="mois" value="{{ m }}" data-total="{{ plan.price_fcfa_month * m }}" {% if loop.first %}checked{% endif %}>
+        <span class="d">{{ m }} mois</span>
+        <span class="m">{{ '{:,}'.format(plan.price_fcfa_month * m).replace(',', ' ') }} FCFA</span>
+      </label>
+      {% endfor %}
+    </div>
+    <ul>{% for f in plan.features %}<li>{{ f }}</li>{% endfor %}</ul>
+    <div class="co-total"><span class="muted">Total à payer</span><span class="v" id="total">{{ '{:,}'.format(plan.price_fcfa_month * periods[0]).replace(',', ' ') }} FCFA</span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Paiement</h2>
+    {% if provider.is_test %}
+    <div class="co-test"><strong>Mode test</strong> : aucun argent réel n'est débité.{% if provider.name == 'simulation' %} Le paiement est simulé par FishGuard en attendant le compte marchand.{% else %} Paiement dans le bac à sable FedaPay.{% endif %}</div>
+    {% endif %}
+    <p class="desc">Réglez par Mobile Money ou par carte bancaire, sur la page sécurisée de notre partenaire FedaPay.</p>
+    <div class="co-moyens">
+      <span class="co-moyen"><i style="background:#0072BC"></i>Flooz (Moov)</span>
+      <span class="co-moyen"><i style="background:#FFD200"></i>T-Money (Togocom)</span>
+      <span class="co-moyen"><i style="background:#4F6BED"></i>Visa / Mastercard</span>
+    </div>
+    <button class="btn co-pay" type="submit">Payer <span id="total-btn">{{ '{:,}'.format(plan.price_fcfa_month * periods[0]).replace(',', ' ') }} FCFA</span></button>
+    <p class="co-note">Vous serez redirigé vers la page de paiement FedaPay, puis ramené ici. FishGuard ne voit jamais votre code Mobile Money ni votre numéro de carte. Sans renouvellement, l'organisation repasse sur Corail (gratuit) quelques jours après l'échéance, sans perdre ses membres.</p>
+  </section>
+</form>
+{% else %}
+<section class="panel" style="max-width:640px;">
+  <h2>Paiement en ligne bientôt disponible</h2>
+  <p class="desc">Laissez votre numéro : l'équipe FishGuard vous rappelle pour régler par Mobile Money ou virement et active le palier dans la journée.</p>
+  <form method="POST" action="/entreprise/{{ org.id }}/abonnement/demande">
+    <input type="hidden" name="plan" value="{{ plan_code }}">
+    <label for="phone">Téléphone (WhatsApp / Mobile Money)</label>
+    <input id="phone" name="contact_phone" required placeholder="+228 90 00 00 00" value="{{ org.contact_phone or '' }}">
+    <button class="btn" type="submit" style="margin-top:14px;">Être rappelé</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA'; }
+  document.querySelectorAll('input[name="mois"]').forEach(function(r){
+    r.addEventListener('change', function(){
+      var t = fmt(r.getAttribute('data-total'));
+      document.getElementById('total').textContent = t;
+      document.getElementById('total-btn').textContent = t;
+    });
+  });
+})();
+</script>
+{% endblock %}

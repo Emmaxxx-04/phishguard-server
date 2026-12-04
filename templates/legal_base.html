@@ -4,15 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}{% endblock %} — FishGuard</title>
-<link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
-<script>
-  (function(){
-    var saved = null;
-    try { saved = localStorage.getItem('fishguard-theme'); } catch (e) {}
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
 <style>
   :root{
     --bg:#0F1030; --bg-deep:#0A0B24; --panel:rgba(26,27,71,0.88); --line:#2E2F6E;
@@ -73,7 +64,7 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><img src="/static/img/logo.png" alt=""><span class="brand-name">Fish<span>Guard</span></span></a>
+  <a class="brand" href="/"><img src="/static/img/logo-marque.png" alt=""><span class="brand-name">Fish<span>Guard</span></span></a>
   {% if logged_in %}<a class="top-link" href="/">Mon tableau de bord</a>{% else %}<a class="top-link" href="/login">Se connecter</a>{% endif %}
 </header>
 <main>

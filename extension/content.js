@@ -7,7 +7,8 @@
 
 (function () {
   "use strict";
-  const { send, makeBanner, showLinkWarning } = self.FishGuardUI;
+  const { send, makeBanner, showLinkWarning, linkOrigins } = self.FishGuardUI;
+  const { readSenderAuth } = self.FishGuardGmailAuth;
   const PROCESSED_ATTR = "data-phishguard-processed";
 
   function extractOpenEmail() {
@@ -40,7 +41,14 @@
     if (!fullText.trim()) return;
     data.anchorEl.setAttribute(PROCESSED_ATTR, "1");
 
-    const res = await send({ type: "ANALYZE_EMAIL", text: fullText, sender: data.sender });
+    // Verdict d'authentification de Gmail (DMARC), lu sur l'appareil.
+    const msgEl = document.querySelector("div.adn.ads");
+    const idEl = msgEl && (msgEl.closest("[data-message-id], [data-legacy-message-id]")
+      || msgEl.querySelector("[data-message-id], [data-legacy-message-id]") || msgEl);
+    const senderAuth = await readSenderAuth(document, location, idEl);
+
+    const links = linkOrigins(document.querySelectorAll("div.a3s"));
+    const res = await send({ type: "ANALYZE_EMAIL", text: fullText, sender: data.sender, senderAuth, links });
     if (!res.ok) {
       if (res.reason === "no_api_key" || res.reason === "bad_api_key") {
         console.info("[FishGuard] Connectez l'extension à votre compte (icône FishGuard > Réglages) pour analyser vos emails.");
@@ -54,7 +62,7 @@
     document.querySelectorAll(".phishguard-banner").forEach((b) => b.remove());
     const container = document.querySelector("div.adn.ads") || data.anchorEl.closest(".adn");
     if (!container || !container.parentElement) return;
-    container.parentElement.insertBefore(makeBanner(res.result), container);
+    container.parentElement.insertBefore(makeBanner(res.result, null, container), container);
     if (res.result.label !== "LEGITIME") guardLinks(container, res.result);
   }
 

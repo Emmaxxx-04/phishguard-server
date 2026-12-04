@@ -132,8 +132,24 @@ async function analyzeLink(url, sourceHost) {
   return { ok: true, result: slim };
 }
 
-async function analyzeEmail(text, sender) {
-  const r = await apiPost("/api/analyze", { text, channel: "email-extension", sender: sender || "inconnu" });
+function cleanSenderAuth(a) {
+  if (!a || typeof a !== "object") return undefined;
+  const dmarc = String(a.dmarc || "").toLowerCase();
+  const domain = String(a.domain || "").toLowerCase();
+  if (!/^[a-z]{2,12}$/.test(dmarc) || !/^[a-z0-9.-]{0,253}$/.test(domain)) return undefined;
+  return { dmarc, domain };
+}
+
+function cleanLinks(links) {
+  if (!Array.isArray(links)) return undefined;
+  return links.filter((l) => typeof l === "string" && /^https?:\/\/[a-z0-9.-]{1,253}\/$/i.test(l)).slice(0, 30);
+}
+
+async function analyzeEmail(text, sender, senderAuth, links) {
+  const r = await apiPost("/api/analyze", {
+    text, channel: "email-extension", sender: sender || "inconnu", sender_auth: cleanSenderAuth(senderAuth),
+    links: cleanLinks(links),
+  });
   if (!r.ok) return r;
   const slim = slimResult(r.result);
   if (slim.label !== "LEGITIME") recordThreat();
@@ -203,11 +219,31 @@ async function forceDisconnect(hostname, score, reasons, tab) {
   });
 }
 
+// Connexion au compte : le serveur cree une cle dediee a ce navigateur et ne
+// la renvoie qu'une fois (il n'en garde que l'empreinte). L'ancienne cle de
+// ce navigateur, s'il y en a une, est envoyee pour etre revoquee : une
+// reconnexion ne laisse pas de cle orpheline active sur le compte.
+function browserLabel() {
+  const ua = navigator.userAgent || "";
+  if (/Edg\//.test(ua)) return "Extension Edge";
+  if (/OPR\//.test(ua)) return "Extension Opera";
+  if (/Brave/.test(ua)) return "Extension Brave";
+  if (/Firefox\//.test(ua)) return "Extension Firefox";
+  return "Extension Chrome";
+}
+
 async function fetchMyKey() {
-  const { server } = await getSettings();
+  const { server, apiKey } = await getSettings();
   try {
-    const res = await fetch(server + "/api/my-key", { credentials: "include" });
+    const res = await fetch(server + "/api/extension/connect", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: browserLabel(), replaces: apiKey || undefined }),
+    });
     if (res.status === 401) return { ok: false, reason: "not_logged_in" };
+    if (res.status === 409) return { ok: false, reason: "too_many_keys" };
+    if (res.status === 429) return { ok: false, reason: "rate_limited" };
     if (!res.ok) return { ok: false, reason: "server_error", status: res.status };
     const data = await res.json();
     await chrome.storage.local.set({ fishguard_api_key: data.api_key });
@@ -236,7 +272,7 @@ async function getStatus(tab) {
 // ---------------------------------------------------------------------------
 const HANDLERS = {
   ANALYZE_LINK: (m, sender) => analyzeLink(m.url, sender.tab ? safeHost(sender.tab.url) : null),
-  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender),
+  ANALYZE_EMAIL: (m) => analyzeEmail(m.text, m.sender, m.senderAuth, m.links),
   ANALYZE_PAGE: (m, sender) => analyzePage(m.page, sender.tab),
   FETCH_MY_KEY: () => fetchMyKey(),
   GET_STATUS: (m) => getStatus(m.tab),

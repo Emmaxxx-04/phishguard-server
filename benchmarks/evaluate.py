@@ -57,6 +57,25 @@ def eval_urls_v3():
     return out
 
 
+def eval_westafrica():
+    """Banc ouest-africain (benchmarks/westafrica_domains.csv) : taux de
+    detection par type d'imitation, et fausses alertes sur les sites
+    legitimes de la region et les labos de formation."""
+    from analyzer import PhishingAnalyzer
+    a = PhishingAnalyzer()
+    rows = list(csv.DictReader(open(os.path.join(ROOT, "benchmarks", "westafrica_domains.csv"))))
+    out = {}
+    for cat in dict.fromkeys(r["category"] for r in rows):
+        sub = [r for r in rows if r["category"] == cat]
+        flagged = [a.analyze(f"https://{r['domain']}/", channel="url-check", url_only=True)["label"] != "LEGITIME"
+                   for r in sub]
+        rate = sum(flagged) / len(sub)
+        what = "detectes" if sub[0]["label"] == "1" else "signales a tort"
+        print(f"Ouest-Afrique {cat:24s} n={len(sub):4d}  {what}={rate:.1%}")
+        out[cat] = rate
+    return out
+
+
 def eval_url_tail(phish_ratio_note=True):
     """Faux positifs sur des domaines legitimes PEU CONNUS (rangs 300 000 a
     1 000 000), jamais vus a l'entrainement : plus proche de la realite que
@@ -105,5 +124,7 @@ if __name__ == "__main__":
         eval_urls()
         eval_urls_v3()
         eval_url_tail()
+    if what in ("urls", "westafrica", "all"):
+        eval_westafrica()
     if what in ("messages", "all"):
         eval_messages()

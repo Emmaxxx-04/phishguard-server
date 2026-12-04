@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 import psycopg2
 import psycopg2.extras
-from flask import Flask, request, jsonify, render_template, render_template_string, send_from_directory, session, redirect, url_for, g
+from flask import Flask, request, jsonify, render_template, render_template_string, send_from_directory, session, redirect, url_for, g, make_response
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -30,9 +30,14 @@ from security import (
     RateLimiter, safe_next_url, client_ip, is_same_origin, mask_email, hash_token,
     clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
 )
+from payments import build_provider
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
+from user_keys import (init_user_key_tables, create_user_key, resolve_user_key, revoke_user_key,
+                       revoke_raw_key, list_user_keys, MAX_ACTIVE_KEYS)
 from signalements import init_report_tables, register_reports, rechercher as rechercher_liste_noire, raison_communaute
 from legal import init_legal_tables, purge_old_texts, record_terms_acceptance, register_legal
+from quiz import emettre_quiz, init_quiz_tables, register_quiz
+from vigilance import init_vigilance_tables, register_vigilance, score as score_vigilance
 from plans import PLANS, PLAN_ORDER, format_price
 from urlintel import analyze_urls, is_allowlisted_domain
 from threat_intel import check_virustotal, check_urlscan, check_virustotal_file
@@ -51,11 +56,12 @@ app = Flask(__name__)
 # Web..., app mobile) s'authentifient par cle API (en-tete X-API-Key), jamais
 # par cookie. On autorise donc toutes les origines MAIS sans credentials : un
 # site tiers ne peut pas lire une reponse obtenue avec le cookie de session
-# d'un utilisateur connecte. /api/my-key est exclu (appele uniquement par le
-# service worker de l'extension, qui n'est pas soumis au CORS).
+# d'un utilisateur connecte. /api/my-key et /api/extension/connect sont
+# exclus (appeles uniquement par le service worker de l'extension, qui n'est
+# pas soumis au CORS).
 CORS(
     app,
-    resources={r"/api/(?!my-key).*": {"origins": "*"}},
+    resources={r"/api/(?!my-key|extension/connect).*": {"origins": "*"}},
     supports_credentials=False,
     allow_headers=["Content-Type", "X-API-Key"],
 )
@@ -104,14 +110,31 @@ ACCOUNT_CHANGE_LIMITER = RateLimiter(limit=10, window=15 * 60)
 # Emails envoyes a la demande (renvoi de verification) et formulaire de contact
 EMAIL_SEND_LIMITER = RateLimiter(limit=3, window=60 * 60)
 CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
+QUIZ_LIMITER = RateLimiter(limit=120, window=10 * 60)
 # Signalements communautaires : largement assez pour un usage honnete, trop
 # peu pour remplir la liste noire avec un script.
 REPORT_LIMITER = RateLimiter(limit=30, window=60 * 60)
+# Creation de cles API (reglages, connexion de l'extension, rotation)
+KEY_CREATE_LIMITER = RateLimiter(limit=10, window=60 * 60)
 ALL_LIMITERS = [
     LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
     THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
-    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER,
+    EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER, KEY_CREATE_LIMITER, QUIZ_LIMITER,
 ]
+# Origines des extensions de navigateur autorisees a demander une cle avec le
+# cookie de session (POST /api/extension/connect). Une page web ne peut pas
+# forger l'en-tete Origin. EXTENSION_IDS (liste separee par des virgules)
+# restreint a nos propres identifiants d'extension une fois publies.
+EXTENSION_ORIGIN_SCHEMES = ("chrome-extension://", "moz-extension://", "safari-web-extension://")
+
+
+def is_extension_origin(origin):
+    if not origin or not origin.startswith(EXTENSION_ORIGIN_SCHEMES):
+        return False
+    allowed_ids = [i.strip() for i in os.getenv("EXTENSION_IDS", "").split(",") if i.strip()]
+    if not allowed_ids:
+        return True
+    return origin.split("://", 1)[1].rstrip("/") in allowed_ids
 MIN_PASSWORD_LENGTH = 8
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 # Empreinte factice : verifiee quand l'email n'existe pas, pour que la reponse
@@ -125,6 +148,12 @@ def _csrf_origin_check():
     du site lui-meme. Les clients a cle API (extension, mobile) ne sont pas
     concernes : un site tiers ne connait pas la cle."""
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.headers.get("X-API-Key"):
+        if request.path == "/api/extension/connect" and is_extension_origin(request.headers.get("Origin")):
+            return None
+        # Webhook du prestataire de paiement : sans cookie, et son contenu
+        # n'est jamais cru (la transaction est relue chez FedaPay).
+        if request.path == "/paiement/webhook":
+            return None
         if not is_same_origin(request):
             if request.path.startswith("/api/"):
                 return jsonify({"error": "origine de la requete refusee"}), 403
@@ -154,6 +183,9 @@ def _open_session(user_row):
     session["user_email"] = user_row["email"]
     session["user_name"] = user_row["display_name"] or user_row["email"].split("@")[0]
     session["sv"] = user_row["session_version"] or 0
+    theme = user_row.get("theme")
+    if theme in THEMES:
+        session["theme"] = theme
 
 
 def _revoke_sessions(conn, user_id):
@@ -622,7 +654,7 @@ def init_db():
                 email TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 display_name TEXT,
-                api_key TEXT UNIQUE,
+                api_key TEXT UNIQUE, -- obsolete : vide depuis user_api_keys (voir user_keys.py)
                 created_at TEXT
             )
         """)
@@ -651,16 +683,14 @@ def init_db():
             )
         """)
 
-        # Migration douce : ajoute la colonne api_key si la base existait deja
-        # sans elle (comptes crees avant ce systeme de cle API).
+        # Colonne historique users.api_key (cles en clair). Elle reste pour
+        # les bases anciennes mais n'est plus jamais remplie : les cles sont
+        # hachees dans user_api_keys (migration dans init_user_key_tables).
         user_cols = [r["column_name"] for r in conn.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'users'"
         ).fetchall()]
         if "api_key" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN api_key TEXT")
-            for row in conn.execute("SELECT id FROM users").fetchall():
-                conn.execute("UPDATE users SET api_key = ? WHERE id = ?",
-                             (secrets.token_hex(24), row["id"]))
 
         # Migration douce : ajoute la colonne email_verified si la base
         # existait deja sans elle (comptes crees avant ce systeme).
@@ -675,6 +705,10 @@ def init_db():
         if "session_version" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
 
+        # Theme choisi dans Reglages > Theme (vide = clair, le defaut).
+        if "theme" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN theme TEXT")
+
         # Migration douce : ajoute la colonne user_id si la base existait deja
         # sans elle (installations anterieures a l'authentification).
         cols = [r["column_name"] for r in conn.execute(
@@ -683,10 +717,15 @@ def init_db():
         if "user_id" not in cols:
             conn.execute("ALTER TABLE analyses ADD COLUMN user_id INTEGER")
 
+        # Cles API personnelles hachees (+ migration des cles en clair)
+        init_user_key_tables(conn)
+
         # Espace entreprise (organisations, membres, cles API, quotas)
         init_org_tables(conn)
         init_legal_tables(conn)
         init_report_tables(conn)
+        init_quiz_tables(conn)
+        init_vigilance_tables(conn)
 
         conn.commit()
         conn.close()
@@ -716,9 +755,11 @@ def get_user_id_from_api_key():
         return None  # les cles d'organisation sont gerees par api_key_or_login_required
     with DB_LOCK:
         conn = get_db()
-        row = conn.execute("SELECT id FROM users WHERE api_key = ?", (api_key,)).fetchone()
-        conn.close()
-    return row["id"] if row else None
+        try:
+            row = resolve_user_key(conn, api_key)
+        finally:
+            conn.close()
+    return row["user_id"] if row else None
 
 
 def resolve_current_user_id():
@@ -829,6 +870,10 @@ def get_active_campaigns():
     # necessaire pour dessiner le graphe de campagne cote frontend).
     by_domain = {}
     for r in raw_rows:
+        # Les domaines ajoutes a la liste blanche apres coup (ex: labos de
+        # formation) restent en base mais ne sont plus montres comme campagnes.
+        if is_allowlisted_domain(r["domain"]):
+            continue
         d = by_domain.setdefault(r["domain"], {"senders": set(), "occurrences": 0, "timestamps": []})
         d["senders"].add(r["sender"])
         d["occurrences"] += 1
@@ -1007,10 +1052,12 @@ def register_page():
 
             is_first_user = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0
 
-            new_api_key = secrets.token_hex(24)
+            # Pas de cle API a l'inscription : l'extension en demande une
+            # (POST /api/extension/connect), ou l'utilisateur en cree une
+            # dans Reglages > Connexions.
             cur = conn.execute(
-                "INSERT INTO users (email, password_hash, display_name, api_key, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
-                (email_addr, generate_password_hash(password), display_name, new_api_key,
+                "INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?) RETURNING id",
+                (email_addr, generate_password_hash(password), display_name,
                  datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             )
             user_id = cur.lastrowid
@@ -1124,6 +1171,12 @@ def logout_everywhere():
     return redirect(url_for("login_page"))
 
 
+@app.route("/favicon.ico")
+def favicon():
+    # Les navigateurs demandent /favicon.ico meme sans <link rel="icon">.
+    return app.send_static_file("img/favicon.ico")
+
+
 @app.route("/")
 def dashboard():
     # Visiteur non connecte : vitrine publique au lieu d'une redirection
@@ -1131,7 +1184,44 @@ def dashboard():
     if "user_id" not in session:
         plans = [dict(PLANS[k], price_label=format_price(PLANS[k])) for k in PLAN_ORDER]
         return render_template("landing.html", plans=plans)
-    return render_template("dashboard.html", user_name=session.get("user_name"))
+    vigilance = None
+    try:
+        conn = get_db()
+        try:
+            vigilance = score_vigilance(conn, session["user_id"])
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[VIGILANCE] Score indisponible: {type(e).__name__}", flush=True)
+    return render_template("dashboard.html", user_name=session.get("user_name"), vigilance=vigilance)
+
+
+@app.route("/statistiques")
+@login_required
+def statistiques():
+    """Analyse detaillee : graphiques par periode, separee de l'accueil."""
+    return render_template("dashboard.html", user_name=session.get("user_name"), page="stats")
+
+
+PERIODES_STATS = (7, 30, 90)
+
+
+def _periode_demandee():
+    """Nombre de jours demande via ?days= (7, 30 ou 90), ou None pour
+    tout l'historique. Toute autre valeur est ignoree."""
+    try:
+        jours = int(request.args.get("days", "0"))
+    except ValueError:
+        return None
+    return jours if jours in PERIODES_STATS else None
+
+
+def _debut_periode(jours):
+    """Premier jour inclus (texte AAAA-MM-JJ, comparable aux horodatages
+    stockes) ou chaine vide quand on prend tout l'historique."""
+    if not jours:
+        return ""
+    return (datetime.now() - timedelta(days=jours - 1)).strftime("%Y-%m-%d")
 
 
 @app.route("/admin/users")
@@ -1160,49 +1250,245 @@ def admin_users():
     return render_template("admin_users.html", users=users)
 
 
+def _issue_extension_key(user_id, name, replaces=None):
+    """Cree une cle pour l'extension (ou l'appli) et la renvoie une seule
+    fois. `replaces` : l'ancienne cle de ce meme appareil, revoquee au
+    passage (rotation sans laisser trainer de cle orpheline)."""
+    if not KEY_CREATE_LIMITER.hit(f"u:{user_id}"):
+        return jsonify({"error": "trop de cles creees, reessayez dans une heure"}), 429
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            user = conn.execute("SELECT display_name FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not user:
+                return jsonify({"error": "utilisateur introuvable"}), 404
+            if replaces:
+                revoke_raw_key(conn, user_id, replaces)
+            raw, _ = create_user_key(conn, user_id, name)
+            if raw is None:
+                return jsonify({"error": f"vous avez deja {MAX_ACTIVE_KEYS} cles actives : revoquez-en une dans Reglages > Connexions"}), 409
+            conn.commit()
+        finally:
+            conn.close()
+    resp = jsonify({"api_key": raw, "user_name": user["display_name"]})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/extension/connect", methods=["POST"])
+@login_required
+def api_extension_connect():
+    """Connexion de l'extension : l'utilisateur deja connecte sur le site
+    (cookie de session) obtient une NOUVELLE cle dediee a ce navigateur. Le
+    serveur ne stocke que son empreinte, il ne peut donc pas renvoyer une
+    cle existante. Seule une extension (Origin chrome-extension://...) ou le
+    site lui-meme peut appeler cette route avec le cookie (voir
+    _csrf_origin_check)."""
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "Extension navigateur")[:60]
+    replaces = data.get("replaces")
+    replaces = replaces if isinstance(replaces, str) else None
+    return _issue_extension_key(session["user_id"], name, replaces)
+
+
 @app.route("/api/my-key")
 @login_required
 def api_my_key():
-    """Permet a l'extension (ou l'app mobile) de recuperer automatiquement
-    la cle API de l'utilisateur DEJA CONNECTE dans son navigateur sur
-    fishguard.me, via le cookie de session - evite le copier-coller manuel
-    depuis la page Reglages lors de la premiere configuration. Protege par
-    @login_required : ne fonctionne que si un vrai cookie de session valide
-    est envoye (jamais accessible a un tiers non authentifie)."""
+    """Compatibilite avec l'extension v1.1.0 et anterieures, qui lisaient la
+    cle en GET. Les cles n'etant plus stockees en clair, on en cree une
+    nouvelle a chaque appel. Une navigation ou une image d'un site tiers ne
+    doit pas pouvoir declencher cette creation : on exige un fetch()
+    (Sec-Fetch-Mode: cors) quand le navigateur annonce le mode."""
+    mode = request.headers.get("Sec-Fetch-Mode")
+    if mode and mode != "cors":
+        return jsonify({"error": "requete refusee"}), 403
+    return _issue_extension_key(session["user_id"], "Extension navigateur (ancienne version)")
+
+
+@app.route("/api/keys/rotate", methods=["POST"])
+def api_rotate_key():
+    """Rotation par un client a cle API (appli mobile, script) : renvoie une
+    nouvelle cle du meme nom et revoque immediatement celle de la requete."""
+    raw_old = request.headers.get("X-API-Key", "")
+    if not raw_old or raw_old.startswith(ORG_KEY_PREFIX):
+        return jsonify({"error": "cle API personnelle requise (en-tete X-API-Key)"}), 401
     with DB_LOCK:
         conn = get_db()
-        user = conn.execute("SELECT api_key, display_name FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        conn.close()
+        try:
+            row = resolve_user_key(conn, raw_old)
+            if not row:
+                return jsonify({"error": "cle API invalide ou revoquee"}), 401
+            if not KEY_CREATE_LIMITER.hit(f"u:{row['user_id']}"):
+                return jsonify({"error": "trop de cles creees, reessayez dans une heure"}), 429
+            name = conn.execute("SELECT name FROM user_api_keys WHERE id = ?", (row["id"],)).fetchone()["name"]
+            revoke_user_key(conn, row["user_id"], row["id"])
+            raw_new, _ = create_user_key(conn, row["user_id"], name)
+            conn.commit()
+        finally:
+            conn.close()
+    resp = jsonify({"api_key": raw_new})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/mobile/login", methods=["POST"])
+def api_mobile_login():
+    """Connexion de l'appli Android avec l'email et le mot de passe du site.
+    Renvoie une cle API personnelle dediee a ce telephone (montree une seule
+    fois, revocable dans Reglages > Connexions). Pas de cookie de session :
+    l'appli n'envoie ensuite que la cle (en-tete X-API-Key)."""
+    data = request.get_json(silent=True) or {}
+    email_addr = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    if not email_addr or not password:
+        return jsonify({"error": "email et mot de passe requis"}), 400
+
+    if not LOGIN_IP_LIMITER.hit(client_ip(request)) or not LOGIN_EMAIL_LIMITER.hit(email_addr):
+        return jsonify({"error": "trop de tentatives, réessayez dans 15 minutes"}), 429
+
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (email_addr,)).fetchone()
+        finally:
+            conn.close()
+    password_ok = check_password_hash(row["password_hash"] if row else _DUMMY_PASSWORD_HASH, password)
+    if not row or not password_ok:
+        return jsonify({"error": "email ou mot de passe incorrect"}), 401
+
+    LOGIN_EMAIL_LIMITER.reset(email_addr)
+    name = str(data.get("device") or "Appli mobile").strip()[:60] or "Appli mobile"
+    replaces = data.get("replaces")
+    replaces = replaces if isinstance(replaces, str) else None
+    return _issue_extension_key(row["id"], name, replaces)
+
+
+@app.route("/api/mobile/logout", methods=["POST"])
+def api_mobile_logout():
+    """Deconnexion de l'appli : revoque la cle de la requete."""
+    raw = request.headers.get("X-API-Key", "")
+    if not raw or raw.startswith(ORG_KEY_PREFIX):
+        return jsonify({"error": "cle API personnelle requise (en-tete X-API-Key)"}), 401
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            row = resolve_user_key(conn, raw)
+            if row:
+                revoke_user_key(conn, row["user_id"], row["id"])
+                conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/me")
+@api_key_or_login_required
+def api_me():
+    """Compte courant, pour l'ecran Compte de l'appli mobile."""
+    user_id = resolve_current_user_id()
+    if user_id is None:
+        return jsonify({"error": "cle API personnelle requise"}), 401
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            user = conn.execute("SELECT display_name, email FROM users WHERE id = ?", (user_id,)).fetchone()
+            stats = conn.execute(
+                "SELECT COUNT(*) total, SUM(CASE WHEN label = 'PHISHING' THEN 1 ELSE 0 END) arnaques "
+                "FROM analyses WHERE user_id = ?", (user_id,)).fetchone()
+        finally:
+            conn.close()
     if not user:
         return jsonify({"error": "utilisateur introuvable"}), 404
-    return jsonify({"api_key": user["api_key"], "user_name": user["display_name"]})
+    return jsonify({
+        "nom": user["display_name"] or user["email"].split("@")[0],
+        "email": user["email"],
+        "analyses": stats["total"] or 0,
+        "arnaques": stats["arnaques"] or 0,
+    })
+
+
+def _render_settings(error=None, status=200, mailbox_override=False, **extra):
+    """Page Reglages avec ses donnees (profil, boite mail, cles API)."""
+    with DB_LOCK:
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        mailbox = None if mailbox_override else conn.execute(
+            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
+        ).fetchone()
+        api_keys = list_user_keys(conn, session["user_id"])
+        conn.close()
+    resp = make_response(render_template(
+        "settings.html", user=user, mailbox=mailbox, error=error, saved=False,
+        api_keys=api_keys, max_api_keys=MAX_ACTIVE_KEYS,
+        user_name=session.get("user_name"), **extra), status)
+    if extra.get("new_key"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# Themes proposes dans Reglages > Theme (meme liste que templates/_theme.html).
+THEMES = {
+    "auto", "glacier", "clair", "vert-togo", "cobalt",
+    "aubergine", "bleu-nuit", "charbon", "graphite", "lagune", "petrole",
+    "terre", "framboise", "rose-poudre", "bois-de-rose",
+    "ardoise", "lisiere", "panneau", "melange",
+}
+
+
+@app.route("/settings/theme", methods=["POST"])
+@login_required
+def settings_theme():
+    """Garde le theme choisi sur le compte, pour le retrouver sur un autre appareil."""
+    data = request.get_json(silent=True) or {}
+    theme = data.get("theme") or request.form.get("theme")
+    if theme not in THEMES:
+        return jsonify({"error": "theme inconnu"}), 400
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            conn.execute("UPDATE users SET theme = ? WHERE id = ?", (theme, session["user_id"]))
+            conn.commit()
+        finally:
+            conn.close()
+    session["theme"] = theme
+    return jsonify({"theme": theme})
 
 
 @app.route("/settings")
 @login_required
 def settings_page():
-    with DB_LOCK:
-        conn = get_db()
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        mailbox = conn.execute(
-            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
-        ).fetchone()
-        conn.close()
-    return render_template("settings.html", user=user, mailbox=mailbox, error=None, saved=False,
-                            user_name=session.get("user_name"),
+    return _render_settings(notice=request.args.get("notice"),
                             email_notice=session.pop("email_notice", None))
 
 
-@app.route("/settings/regenerate-key", methods=["POST"])
+@app.route("/settings/api-keys", methods=["POST"])
 @login_required
-def regenerate_api_key():
-    new_key = secrets.token_hex(24)
+def create_api_key():
+    """Cree une cle API depuis les reglages ; elle n'est affichee qu'ici."""
+    name = request.form.get("name", "").strip()[:60] or "Clé sans nom"
+    if not KEY_CREATE_LIMITER.hit(f"u:{session['user_id']}"):
+        return _render_settings("Trop de clés créées. Réessayez dans une heure.", 429)
     with DB_LOCK:
         conn = get_db()
-        conn.execute("UPDATE users SET api_key = ? WHERE id = ?", (new_key, session["user_id"]))
+        raw, _ = create_user_key(conn, session["user_id"], name)
         conn.commit()
         conn.close()
-    return redirect(url_for("settings_page"))
+    if raw is None:
+        return _render_settings(f"Vous avez déjà {MAX_ACTIVE_KEYS} clés actives : révoquez-en une avant d'en créer une autre.", 409)
+    return _render_settings(new_key=raw, new_key_name=name)
+
+
+@app.route("/settings/api-keys/<int:key_id>/revoke", methods=["POST"])
+@login_required
+def revoke_api_key(key_id):
+    with DB_LOCK:
+        conn = get_db()
+        done = revoke_user_key(conn, session["user_id"], key_id)
+        conn.commit()
+        conn.close()
+    if not done:
+        return _render_settings("Clé introuvable ou déjà révoquée.", 404)
+    return redirect(url_for("settings_page", notice="revoked") + "#connexions")
 
 
 @app.route("/settings/change-email", methods=["POST"])
@@ -1295,15 +1581,7 @@ def resend_verification():
 
 
 def _settings_with_error(message, status=400):
-    with DB_LOCK:
-        conn = get_db()
-        user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        mailbox = conn.execute(
-            "SELECT * FROM mailbox_connections WHERE user_id = ?", (session["user_id"],)
-        ).fetchone()
-        conn.close()
-    return render_template("settings.html", user=user, mailbox=mailbox, error=message, saved=False,
-                            user_name=session.get("user_name")), status
+    return _render_settings(message, status)
 
 
 @app.route("/settings/mailbox", methods=["POST"])
@@ -1315,13 +1593,7 @@ def connect_mailbox():
     poll_seconds = int(request.form.get("poll_seconds", 20) or 20)
 
     if not (imap_host and imap_user and imap_password):
-        with DB_LOCK:
-            conn = get_db()
-            user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-            conn.close()
-        return render_template("settings.html", user=user, mailbox=None,
-                                error="Hote, email et mot de passe requis.", saved=False,
-                                user_name=session.get("user_name")), 400
+        return _render_settings("Hote, email et mot de passe requis.", 400, mailbox_override=True)
 
     with DB_LOCK:
         conn = get_db()
@@ -1535,14 +1807,19 @@ def api_feed():
 @login_required
 def api_stats():
     uid = session["user_id"]
+    debut = _debut_periode(_periode_demandee())
     with DB_LOCK:
         conn = get_db()
-        total = conn.execute("SELECT COUNT(*) c FROM analyses WHERE user_id = ?", (uid,)).fetchone()["c"]
+        total = conn.execute(
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ?", (uid, debut)
+        ).fetchone()["c"]
         threats = conn.execute(
-            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND label IN ('PHISHING','SUSPECT')", (uid,)
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? "
+            "AND label IN ('PHISHING','SUSPECT')", (uid, debut)
         ).fetchone()["c"]
         by_channel = conn.execute(
-            "SELECT channel, COUNT(*) c FROM analyses WHERE user_id = ? GROUP BY channel", (uid,)
+            "SELECT channel, COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY channel",
+            (uid, debut)
         ).fetchall()
         # Reputation des expediteurs : reste globale (intelligence partagee entre
         # utilisateurs, ne revele pas le contenu des messages de chacun).
@@ -1550,7 +1827,8 @@ def api_stats():
             "SELECT COUNT(*) c FROM sender_reputation WHERE phishing_count >= 1 AND total_count > 1"
         ).fetchone()["c"]
         corrections = conn.execute(
-            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND corrected_label IS NOT NULL", (uid,)
+            "SELECT COUNT(*) c FROM analyses WHERE user_id = ? AND timestamp >= ? "
+            "AND corrected_label IS NOT NULL", (uid, debut)
         ).fetchone()["c"]
         conn.close()
 
@@ -1573,26 +1851,39 @@ def api_campaigns():
 @app.route("/api/analytics")
 @login_required
 def api_analytics():
-    """Donnees agregees pour les graphiques du tableau de bord :
-    repartition par label, taux de menace par canal, tendance sur 14 jours.
+    """Donnees de la page Statistiques : repartition par label, taux de
+    menace par canal, tendance jour par jour et expediteurs les plus
+    dangereux, sur la periode demandee (?days=7|30|90, sinon tout).
     Toujours filtre sur les analyses du seul utilisateur connecte."""
     uid = session["user_id"]
+    jours = _periode_demandee()
+    debut = _debut_periode(jours)
     with DB_LOCK:
         conn = get_db()
         by_label_rows = conn.execute("""
             SELECT COALESCE(corrected_label, label) AS lbl, COUNT(*) c
-            FROM analyses WHERE user_id = ? GROUP BY lbl
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY lbl
+        """, (uid, debut)).fetchall()
         by_channel_rows = conn.execute("""
             SELECT channel,
                    COUNT(*) AS total,
                    SUM(CASE WHEN COALESCE(corrected_label, label) IN ('PHISHING','SUSPECT') THEN 1 ELSE 0 END) AS threats
-            FROM analyses WHERE user_id = ? GROUP BY channel
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY channel
+        """, (uid, debut)).fetchall()
         timeline_rows = conn.execute("""
             SELECT substr(timestamp, 1, 10) AS day, COUNT(*) c
-            FROM analyses WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT 14
-        """, (uid,)).fetchall()
+            FROM analyses WHERE user_id = ? AND timestamp >= ? GROUP BY day ORDER BY day
+        """, (uid, debut)).fetchall()
+        sender_rows = conn.execute("""
+            SELECT sender, MAX(channel) AS channel, COUNT(*) AS total,
+                   SUM(CASE WHEN COALESCE(corrected_label, label) = 'PHISHING' THEN 1 ELSE 0 END) AS phishing,
+                   SUM(CASE WHEN COALESCE(corrected_label, label) = 'SUSPECT' THEN 1 ELSE 0 END) AS suspect
+            FROM analyses WHERE user_id = ? AND timestamp >= ?
+            GROUP BY sender
+            HAVING SUM(CASE WHEN COALESCE(corrected_label, label) IN ('PHISHING','SUSPECT') THEN 1 ELSE 0 END) > 0
+            ORDER BY phishing DESC, suspect DESC, total DESC
+            LIMIT 5
+        """, (uid, debut)).fetchall()
         conn.close()
 
     by_label = {"PHISHING": 0, "SUSPECT": 0, "LEGITIME": 0}
@@ -1611,13 +1902,39 @@ def api_analytics():
     ]
     by_channel.sort(key=lambda c: c["total"], reverse=True)
 
-    timeline = [{"date": r["day"], "count": r["c"]} for r in timeline_rows]
-    timeline.reverse()  # chronologique (plus ancien -> plus recent)
+    # Tendance continue : un point par jour, y compris les jours sans message,
+    # pour que la courbe montre vraiment le rythme sur la periode.
+    par_jour = {r["day"]: r["c"] for r in timeline_rows}
+    timeline = []
+    if jours or par_jour:
+        aujourd_hui = datetime.now().date()
+        if jours:
+            premier = aujourd_hui - timedelta(days=jours - 1)
+        else:
+            premier = min(datetime.strptime(min(par_jour), "%Y-%m-%d").date(), aujourd_hui)
+        jour = premier
+        while jour <= aujourd_hui:
+            cle = jour.strftime("%Y-%m-%d")
+            timeline.append({"date": cle, "count": par_jour.get(cle, 0)})
+            jour += timedelta(days=1)
+
+    top_senders = [
+        {
+            "sender": r["sender"],
+            "channel": r["channel"],
+            "total": r["total"],
+            "phishing": r["phishing"] or 0,
+            "suspect": r["suspect"] or 0,
+        }
+        for r in sender_rows
+    ]
 
     return jsonify({
+        "days": jours,
         "by_label": by_label,
         "by_channel": by_channel,
         "timeline": timeline,
+        "top_senders": top_senders,
     })
 
 
@@ -1721,6 +2038,11 @@ def api_analyze():
     text = data.get("text", "")
     channel = data.get("channel", "sms")
     sender = data.get("sender", "inconnu")
+    # Resultat d'authentification de l'expediteur lu par l'extension Gmail
+    # (DMARC, domaine) : jamais le message brut.
+    sender_auth = data.get("sender_auth") if isinstance(data.get("sender_auth"), dict) else None
+    # Liens caches derriere les boutons d'un email (origines seulement).
+    links = data.get("links") if isinstance(data.get("links"), list) else None
 
     if not text.strip():
         return jsonify({"error": "texte vide"}), 400
@@ -1742,7 +2064,7 @@ def api_analyze():
     except Exception as e:
         print(f"[LISTE NOIRE] Consultation impossible: {type(e).__name__}", flush=True)
 
-    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community)
+    result = analyzer.analyze(text, channel=channel, url_only=url_only, community=community, sender=sender, sender_auth=sender_auth, links=links)
     if community:
         result["reasons"].insert(0, raison_communaute(community))
     result["community"] = community
@@ -1755,9 +2077,19 @@ def api_analyze():
             f"Expediteur recidiviste : deja flagge {reputation['phishing_count']}/{reputation['total_count']} fois"
         )
 
-    analysis_id = save_analysis(result, user_id=resolve_current_user_id())
+    user_id = resolve_current_user_id()
+    analysis_id = save_analysis(result, user_id=user_id)
     result["id"] = analysis_id
     result["reputation"] = reputation
+    # Mini-quiz pedagogique (voir quiz.py) : seulement si la page le demande
+    # (verificateurs du site), pour ne pas alourdir l'extension et l'appli.
+    if data.get("quiz") and result["label"] == "PHISHING":
+        try:
+            quiz = emettre_quiz(result, user_id, analysis_id, _FERNET)
+            if quiz:
+                result["quiz"] = quiz
+        except Exception as e:
+            print(f"[QUIZ] Generation impossible: {type(e).__name__}", flush=True)
     return jsonify(result)
 
 
@@ -2564,11 +2896,15 @@ register_organizations(
     app, get_db=get_db, login_required=login_required, send_email=send_email,
     base_url=lambda: APP_BASE_URL, is_admin=_is_fishguard_admin,
     limiter=RateLimiter(limit=30, window=60 * 60),
+    payment_provider=build_provider(os.environ, is_production=IS_PRODUCTION),
 )
 register_reports(
     app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id,
     is_admin=_is_fishguard_admin, rate_limit=rate_limited(REPORT_LIMITER),
 )
+register_quiz(app, get_db=get_db, resolve_user_id=resolve_current_user_id, fernet=_FERNET,
+              rate_limit=rate_limited(QUIZ_LIMITER))
+register_vigilance(app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id)
 register_legal(app, get_db=get_db, login_required=login_required, plans=PLANS, format_price=format_price)
 
 _start_background_threads()

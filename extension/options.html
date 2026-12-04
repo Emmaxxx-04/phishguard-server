@@ -48,12 +48,13 @@
   <div class="divider">ou manuellement</div>
 
   <div class="sub" style="margin-top:0;">
-    Colle ta clé API personnelle (récupérable dans
-    <a href="https://fishguard.me/settings" target="_blank" rel="noopener">fishguard.me/settings</a>).
+    Crée une clé dans
+    <a href="https://fishguard.me/settings#connexions" target="_blank" rel="noopener">fishguard.me/settings</a>
+    (onglet Connexions) et colle-la ici. Le site ne l'affiche qu'une fois.
   </div>
 
   <label for="apiKey">Clé API</label>
-  <input type="text" id="apiKey" placeholder="colle ta clé ici">
+  <input type="password" id="apiKey" placeholder="colle ta clé ici" autocomplete="off" spellcheck="false">
 
   <button id="saveBtn" class="secondary">Enregistrer manuellement</button>
   <div class="status" id="status">✓ Clé enregistrée</div>

@@ -4,19 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nous contacter — FishGuard</title>
-<link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
-<link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
-<link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
-<script>
-  // Applique le theme AVANT le premier rendu, pour eviter un flash de la
-  // mauvaise couleur au chargement. Ordre de priorite : choix explicite
-  // deja enregistre > preference systeme > sombre par defaut.
-  (function(){
-    var saved = localStorage.getItem('fishguard-theme');
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
 <style>
   :root{
     /* Palette "carnet de bord maritime" : eau profonde + laiton d'hameçon,
@@ -402,8 +389,8 @@
   <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <img src="/static/img/logo.png" alt="FishGuard">
-      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></span>
+      <img src="/static/img/logo-marque.png" alt="FishGuard">
+      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span><small class="fg-slogan">On ne mord plus à l'hameçon</small></span>
     </div>
 
     <div class="sidebar-section-label">Surveillance</div>
@@ -411,7 +398,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
       <span class="nav-link-label">Dashboard</span>
     </a>
-    <a href="/#analyticsSection" class="nav-link">
+    <a href="/statistiques" class="nav-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
       <span class="nav-link-label">Statistiques</span>
     </a>
@@ -475,7 +462,7 @@
       <button class="mobile-menu-btn" onclick="openMobileSidebar()" aria-label="Ouvrir le menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
-      <div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
+      <img class="fg-marque-mobile" src="/static/img/logo-marque.png" alt=""><div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
     </div>
 
     <div class="contact-wrap">
@@ -511,7 +498,7 @@
             </div>
 
             <label for="subject">Sujet</label>
-            <input type="text" id="subject" name="subject" placeholder="ex: Bug sur le Security Check-up">
+            <input type="text" id="subject" name="subject" maxlength="120" value="{{ request.args.get('sujet', '')[:120] }}" placeholder="ex: Bug sur le Security Check-up">
 
             <label for="message">Message</label>
             <textarea id="message" name="message" required placeholder="Décrivez votre demande en détail..." style="min-height:150px;"></textarea>
@@ -595,10 +582,8 @@ window.fetch = async function(...args){
 };
 
 function toggleTheme(){
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('fishguard-theme', next);
+  // Lune/soleil : dernier theme sombre ou clair choisi (voir _theme.html).
+  if(window.fgTheme) window.fgTheme.basculer();
 }
 
 (function(){

@@ -1,8 +1,141 @@
-{# Identite "Marche de nuit" : polices et feuille de style communes a tout le site.
-   Inclus juste avant </head>, APRES le <style> propre a chaque page, pour que
-   les jetons de couleur definis ici l'emportent sur les anciens. #}
+{# Identite "Sobre" : police, theme choisi et feuille de style communes a
+   tout le site. Inclus juste avant </head>, APRES le <style> propre a chaque
+   page, pour que les jetons et les regles definis ici l'emportent.
+
+   Theme : clair par defaut. Le choix (Reglages > Theme) est garde dans le
+   navigateur (localStorage "fishguard-theme") et, si l'on est connecte, sur
+   le compte (session["theme"], colonne users.theme) pour suivre la personne
+   d'un appareil a l'autre. #}
+<script>
+(function(){
+  var THEMES = [
+    {id:'auto', nom:'Automatique', groupe:'auto', note:"Suit l'appareil"},
+    {id:'glacier', nom:'Glacier', mode:'light', groupe:'clairs', note:'Par défaut'},
+    {id:'clair', nom:'Clair', mode:'light', groupe:'clairs'},
+    {id:'vert-togo', nom:'Vert Togo', mode:'light', groupe:'clairs'},
+    {id:'cobalt', nom:'Cobalt', mode:'light', groupe:'clairs'},
+    {id:'aubergine', nom:'Aubergine', mode:'dark', groupe:'sombres'},
+    {id:'bleu-nuit', nom:'Bleu nuit', mode:'dark', groupe:'sombres', note:"L'ancien"},
+    {id:'charbon', nom:'Charbon', mode:'dark', groupe:'sombres'},
+    {id:'graphite', nom:'Graphite', mode:'dark', groupe:'sombres'},
+    {id:'lagune', nom:'Lagune', mode:'dark', groupe:'sombres'},
+    {id:'petrole', nom:'Pétrole', mode:'dark', groupe:'sombres'},
+    {id:'terre', nom:'Terre', mode:'dark', groupe:'sombres'},
+    {id:'framboise', nom:'Framboise', mode:'dark', groupe:'sombres'},
+    {id:'rose-poudre', nom:'Rose poudré', mode:'dark', groupe:'sombres'},
+    {id:'bois-de-rose', nom:'Bois de rose', mode:'dark', groupe:'sombres'},
+    {id:'ardoise', nom:'Ardoise', mode:'dark', groupe:'styles', note:'Andika, Kalam', polices:'Andika:wght@400;700&family=Kalam:wght@700'},
+    {id:'lisiere', nom:'Lisière', mode:'dark', groupe:'styles', note:'Karla, Rammetto', polices:'Karla:wght@400;500;600;700&family=Rammetto+One'},
+    {id:'panneau', nom:'Panneau', mode:'dark', groupe:'styles', note:'Overpass', polices:'Overpass:wght@400;500;600;700'},
+    {id:'melange', nom:'Mélange', mode:'dark', groupe:'styles', note:'Andika, Rammetto', polices:'Andika:wght@400;700&family=Rammetto+One'}
+  ];
+  var PAR_ID = {};
+  THEMES.forEach(function(t){ PAR_ID[t.id] = t; });
+  var ANCIENS = {light:'glacier', dark:'aubergine'};
+  var DEFAUT = 'glacier';
+  var root = document.documentElement;
+  var sombre = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function lire(cle){ try { return localStorage.getItem(cle); } catch(e){ return null; } }
+  function ecrire(cle, v){ try { localStorage.setItem(cle, v); } catch(e){} }
+  function valide(id){ id = ANCIENS[id] || id; return (id && PAR_ID[id]) ? id : null; }
+
+  // Choix enregistre sur le compte (prioritaire), sinon dans ce navigateur, sinon clair.
+  // "attente" = choix fait ici mais pas encore confirme par le serveur (page
+  // quittee trop vite) : il passe avant celui du compte et il est renvoye.
+  var serveur = valide({{ (session.get('theme') or '')|tojson }});
+  var attente = valide(lire('fishguard-theme-attente'));
+  var choix = attente || serveur || valide(lire('fishguard-theme')) || DEFAUT;
+  if(serveur && !attente) ecrire('fishguard-theme', serveur);
+
+  function polices(t){
+    if(!t.polices || document.getElementById('fg-polices-' + t.id)) return;
+    var l = document.createElement('link');
+    l.id = 'fg-polices-' + t.id; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=' + t.polices + '&display=swap';
+    document.head.appendChild(l);
+  }
+
+  // "auto" devient Clair ou Aubergine selon le reglage de l'appareil.
+  function resoudre(id){
+    if(id !== 'auto') return PAR_ID[id];
+    return PAR_ID[sombre && sombre.matches ? 'aubergine' : 'glacier'];
+  }
+
+  function appliquer(id){
+    var t = resoudre(id);
+    root.setAttribute('data-theme', t.mode);
+    root.setAttribute('data-palette', t.id);
+    polices(t);
+    window.dispatchEvent(new CustomEvent('fishguard-theme-changed', {detail: t.mode}));
+  }
+
+  function enregistrerCompte(id){
+    {% if session.get('user_id') %}
+    ecrire('fishguard-theme-attente', id);
+    try {
+      fetch('/settings/theme', {method:'POST', credentials:'same-origin', keepalive:true,
+        headers:{'Content-Type':'application/json'}, body: JSON.stringify({theme:id})})
+        .then(function(r){ if(r.ok && lire('fishguard-theme-attente') === id) localStorage.removeItem('fishguard-theme-attente'); })
+        .catch(function(){});
+    } catch(e){}
+    {% else %}
+    try { localStorage.removeItem('fishguard-theme-attente'); } catch(e){}
+    {% endif %}
+  }
+
+  window.fgTheme = {
+    liste: THEMES,
+    actuel: function(){ return choix; },
+    choisir: function(id){
+      id = valide(id); if(!id) return;
+      choix = id;
+      ecrire('fishguard-theme', id);
+      if(id !== 'auto') ecrire(PAR_ID[id].mode === 'light' ? 'fishguard-theme-clair' : 'fishguard-theme-sombre', id);
+      appliquer(id);
+      enregistrerCompte(id);
+    },
+    // Bouton lune/soleil : passe au dernier theme sombre (ou clair) choisi.
+    basculer: function(){
+      var clair = root.getAttribute('data-theme') === 'light';
+      this.choisir(clair ? (valide(lire('fishguard-theme-sombre')) || 'aubergine')
+                         : (valide(lire('fishguard-theme-clair')) || 'glacier'));
+    },
+    polices: polices,
+    // Couleurs des poissons du fond, tirees du theme affiche.
+    poissons: function(){
+      var cs = getComputedStyle(root), v = function(n){ return cs.getPropertyValue(n).trim(); };
+      return root.getAttribute('data-theme') === 'light'
+        ? [v('--accent-2'), v('--safe'), v('--poisson'), v('--accent-2')]
+        : ['#4FE0C2', '#7FE9D4', v('--accent-2'), v('--poisson')];
+    },
+    hamecon: function(){ return getComputedStyle(root).getPropertyValue('--hamecon').trim() || '#F2B632'; }
+  };
+
+  appliquer(choix);
+  if(attente && attente !== serveur) enregistrerCompte(attente);
+  if(sombre && sombre.addEventListener) sombre.addEventListener('change', function(){ if(choix === 'auto') appliquer('auto'); });
+})();
+</script>
+<link rel="icon" href="/static/img/favicon.ico" sizes="any">
+<link rel="icon" href="/static/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=7">
-<script src="{{ url_for('static', filename='js/motion.js') }}?v=1" defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=20">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v=2">
+<script>
+/* Micro-animations (static/css/motion.css, static/js/motion.js) : seulement si
+   l'appareil n'a pas demande moins d'animations. fg-entree cache les blocs qui
+   vont apparaitre en cascade ; filet de securite si motion.js ne se charge pas. */
+(function(){
+  var r = document.documentElement;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  r.classList.add('fg-motion', 'fg-entree');
+  setTimeout(function(){ r.classList.remove('fg-entree'); }, 2500);
+})();
+</script>
+<script src="{{ url_for('static', filename='js/motion.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/ocean.js') }}?v=9" defer></script>

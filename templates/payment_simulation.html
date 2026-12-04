@@ -1,0 +1,14 @@
+{% extends "_org_base.html" %}
+{% block title %}Paiement (simulation){% endblock %}
+{% block content %}
+<section class="panel" style="max-width:520px; margin:40px auto;">
+  <div class="alert err" role="note" style="margin-bottom:18px;"><strong>Simulation</strong> : cette page remplace FedaPay tant que le compte marchand n'est pas branché. Aucun argent n'est débité.</div>
+  <h2>{{ plan.name }} · {{ payment.months }} mois</h2>
+  <p class="desc">{{ org.name }}</p>
+  <div style="font-size:26px; font-weight:700; color:var(--accent); margin:6px 0 20px;">{{ '{:,}'.format(payment.amount).replace(',', ' ') }} FCFA</div>
+  <form method="POST" class="row">
+    <button class="btn" type="submit" name="action" value="payer">Payer (test)</button>
+    <button class="btn ghost" type="submit" name="action" value="annuler">Annuler</button>
+  </form>
+</section>
+{% endblock %}

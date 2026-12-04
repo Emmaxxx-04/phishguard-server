@@ -1,1 +1,2 @@
 pytest
+dnstwist==20250130  # benchmarks/build_westafrica_benchmark.py uniquement

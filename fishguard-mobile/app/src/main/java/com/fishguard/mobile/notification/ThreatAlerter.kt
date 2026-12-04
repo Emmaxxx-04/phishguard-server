@@ -54,24 +54,25 @@ object ThreatAlerter {
         return runDetection(app, sourceApp, sender, text)
     }
 
-    /** Enregistre un résultat (venant par ex. de l'écran de test manuel) et alerte si nécessaire. */
-    suspend fun persistResult(context: Context, sourceApp: String, sender: String, text: String, result: DetectionResult) {
+    /** Enregistre un résultat (écran Vérifier) ; renvoie son id dans l'historique. */
+    suspend fun persistResult(
+        context: Context, sourceApp: String, sender: String, text: String, result: DetectionResult, alert: Boolean = true
+    ): Long {
         val app = context.applicationContext as FishGuardApp
-        persistAndMaybeAlert(context, app, sourceApp, sender, text, result)
+        return persistAndMaybeAlert(context, app, sourceApp, sender, text, result, alert)
     }
 
     private suspend fun runDetection(app: FishGuardApp, sourceApp: String, sender: String, text: String): DetectionResult {
-        val backendUrl = app.settingsRepository.backendUrl.first()
-        val backendPath = app.settingsRepository.backendPath.first()
-        val backendApiKey = app.settingsRepository.backendApiKey.first()
-        val modeStr = app.settingsRepository.detectionMode.first()
-        val mode = if (modeStr == "BACKEND_PREFERRED") DetectionMode.BACKEND_PREFERRED else DetectionMode.LOCAL_ONLY
-        val sensitivityStr = app.settingsRepository.sensitivity.first()
-        val sensitivity = when (sensitivityStr) {
+        val settings = app.settingsRepository
+        val mode = if (settings.detectionMode.first() == "BACKEND_PREFERRED") DetectionMode.BACKEND_PREFERRED else DetectionMode.LOCAL_ONLY
+        val sensitivity = when (settings.sensitivity.first()) {
             "LOW" -> Sensitivity.LOW
             "HIGH" -> Sensitivity.HIGH
             else -> Sensitivity.NORMAL
         }
+        val blacklist = if (settings.alertBlacklistedSms.first()) {
+            try { app.communityRepository.matchesIn(text, sender) } catch (e: Exception) { emptyList() }
+        } else emptyList()
 
         return app.detectionEngine.analyze(
             sourceApp = sourceApp,
@@ -79,9 +80,9 @@ object ThreatAlerter {
             sender = sender,
             sensitivity = sensitivity,
             mode = mode,
-            backendUrl = backendUrl,
-            backendPath = backendPath,
-            backendApiKey = backendApiKey
+            serverUrl = settings.serverUrl.first(),
+            apiKey = settings.apiKey.first(),
+            blacklist = blacklist
         )
     }
 
@@ -91,8 +92,9 @@ object ThreatAlerter {
         sourceApp: String,
         sender: String,
         text: String,
-        result: DetectionResult
-    ) {
+        result: DetectionResult,
+        alert: Boolean = true
+    ): Long {
         val entity = ThreatEntity(
             timestamp = System.currentTimeMillis(),
             sourceApp = sourceApp,
@@ -106,9 +108,10 @@ object ThreatAlerter {
         )
         val id = app.database.threatDao().insert(entity)
 
-        if (result.riskLevel == RiskLevel.HIGH || result.riskLevel == RiskLevel.CRITICAL) {
+        if (alert && (result.riskLevel == RiskLevel.HIGH || result.riskLevel == RiskLevel.CRITICAL)) {
             pushSystemAlert(context, id, sourceApp, result)
         }
+        return id
     }
 
     private fun hasNotificationPermission(context: Context): Boolean {
@@ -125,26 +128,23 @@ object ThreatAlerter {
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            putExtra("threat_id", threatId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(MainActivity.EXTRA_THREAT_ID, threatId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context, threatId.toInt(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (result.riskLevel == RiskLevel.CRITICAL) {
-            "⚠ Arnaque probable détectée ($sourceApp)"
-        } else {
-            "Message suspect détecté ($sourceApp)"
-        }
+        val title = "C'est une arnaque · $sourceApp"
 
         val notification = NotificationCompat.Builder(context, FishGuardApp.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle(title)
-            .setContentText("Score de risque : ${result.score}/100 — touchez pour voir le détail")
+            .setContentText("Risque ${result.score}/100. Touchez pour voir pourquoi.")
             .setStyle(NotificationCompat.BigTextStyle().bigText(result.originalText.take(200)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setColor(0xFFF0563A.toInt())
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

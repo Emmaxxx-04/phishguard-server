@@ -458,18 +458,49 @@ def register_reports(app, *, get_db, login_required, resolve_user_id, is_admin, 
         limite = (datetime.now() - timedelta(days=DUREE_VALIDITE_JOURS)).strftime("%Y-%m-%d %H:%M:%S")
         conn = get_db()
         try:
-            sql = ("SELECT kind, value, category, last_report_at FROM blacklist_entries "
-                   "WHERE status = 'confirme' AND kind IN ('lien', 'numero') AND last_report_at >= ?")
+            sql = ("SELECT e.kind, e.value, e.category, e.last_report_at, "
+                   "(SELECT COUNT(*) FROM blacklist_reports r WHERE r.entry_id = e.id) AS nb "
+                   "FROM blacklist_entries e "
+                   "WHERE e.status = 'confirme' AND e.kind IN ('lien', 'numero') AND e.last_report_at >= ?")
             params = [limite]
             if type_ in ("lien", "numero"):
-                sql += " AND kind = ?"
+                sql += " AND e.kind = ?"
                 params.append(type_)
-            rows = conn.execute(sql + " ORDER BY last_report_at DESC LIMIT 5000", params).fetchall()
+            rows = conn.execute(sql + " ORDER BY e.last_report_at DESC LIMIT 5000", params).fetchall()
         finally:
             conn.close()
         return jsonify({"genere_le": _now(), "elements": [
-            {"type": r["kind"], "valeur": r["value"], "categorie": r["category"], "dernier_signalement": r["last_report_at"]}
+            {"type": r["kind"], "valeur": r["value"], "categorie": r["category"],
+             "categorie_label": CATEGORIES.get(r["category"]), "signalements": r["nb"],
+             "dernier_signalement": r["last_report_at"]}
             for r in rows]})
+
+    @app.route("/api/signalements/mine")
+    def api_my_reports():
+        """Signalements du compte courant (session ou cle API), pour l'appli
+        mobile. Une fiche rejetee reste affichee "en attente", comme sur le site."""
+        user_id = resolve_user_id()
+        if user_id is None:
+            return jsonify({"error": "authentification requise (session ou cle API)"}), 401
+        conn = get_db()
+        try:
+            rows = conn.execute("""
+                SELECT e.kind, e.value, e.display, e.status, e.category, r.created_at,
+                       (SELECT COUNT(*) FROM blacklist_reports x WHERE x.entry_id = e.id) AS nb
+                FROM blacklist_reports r JOIN blacklist_entries e ON e.id = r.entry_id
+                WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 50
+            """, (user_id,)).fetchall()
+        finally:
+            conn.close()
+        return jsonify({"seuil": SEUIL_CONFIRMATION, "elements": [{
+            "type": r["kind"],
+            "affichage": formater_numero(r["value"]) if r["kind"] == "numero" else r["display"],
+            "statut": "confirme" if r["status"] == "confirme" else "en_attente",
+            "categorie": r["category"],
+            "categorie_label": CATEGORIES.get(r["category"]),
+            "signalements": r["nb"],
+            "date": r["created_at"],
+        } for r in rows]})
 
     @app.route("/admin/signalements")
     @login_required

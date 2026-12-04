@@ -12,6 +12,7 @@
 
 <nav class="tabs" aria-label="Sections">
   <a class="tab {% if tab == 'apercu' %}active{% endif %}" href="?onglet=apercu">Vue d'ensemble</a>
+  <a class="tab {% if tab == 'vigilance' %}active{% endif %}" href="?onglet=vigilance">Vigilance</a>
   <a class="tab {% if tab == 'membres' %}active{% endif %}" href="?onglet=membres">Membres ({{ members|length }})</a>
   {% if is_admin %}<a class="tab {% if tab == 'cles' %}active{% endif %}" href="?onglet=cles">Clés API</a>{% endif %}
   <a class="tab {% if tab == 'abonnement' %}active{% endif %}" href="?onglet=abonnement">Abonnement</a>
@@ -71,6 +72,45 @@
 </div>
 
 {# ------------------------------------------------------------------ #}
+{% elif tab == 'vigilance' %}
+{% set equipes_reelles = vigilance.equipes | rejectattr('sans_equipe') | list %}
+<section class="panel">
+  <h2>Classement des équipes</h2>
+  <p class="desc">Points de vigilance moyens par membre : chaque bonne réponse au quiz après une arnaque et chaque signalement juste fait gagner des points. La moyenne permet aux petites équipes de rivaliser avec les grandes.{% if is_admin %} Rangez vos membres en équipes dans l'onglet <a href="?onglet=membres">Membres</a>.{% endif %}</p>
+  {% if equipes_reelles %}
+  <ol class="vg-equipes">
+    {% for e in vigilance.equipes %}
+    <li class="vg-equipe{% if e.sans_equipe %} sans{% endif %}">
+      <span class="vg-rang">{% if e.sans_equipe %}–{% else %}{{ loop.index }}{% endif %}</span>
+      <div class="vg-equipe-corps">
+        <div class="vg-equipe-tete"><b>{{ e.nom }}</b><span class="muted">{{ e.membres }} membre{% if e.membres > 1 %}s{% endif %}</span><span class="vg-moy">{{ e.moyenne }} <small>pts<span class="vg-pm"> / membre</span></small></span></div>
+        <div class="bar"><span style="width:{{ e.barre }}%"></span></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty">Aucune équipe pour l'instant.{% if is_admin %} Indiquez l'équipe de chaque membre dans l'onglet Membres pour lancer le classement.{% endif %}</div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Points des membres</h2>
+  <p class="desc">Depuis leur arrivée dans l'organisation. Seuls les points sont visibles ici, jamais les messages analysés.</p>
+  <table><thead><tr><th>Membre</th><th class="hide-sm">Équipe</th><th>Niveau</th><th class="hide-sm" style="text-align:right;">Quiz réussis</th><th style="text-align:right;">Points</th></tr></thead><tbody>
+  {% for m in vigilance.membres %}
+    <tr{% if m.id == session.user_id %} class="vg-moi"{% endif %}>
+      <td>{{ m.nom }}{% if m.id == session.user_id %} <span class="muted">(vous)</span>{% endif %}</td>
+      <td class="hide-sm muted">{{ m.equipe }}</td>
+      <td><span class="pill">{{ m.niveau }}</span></td>
+      <td class="hide-sm mono" style="text-align:right;">{% if m.quiz_taux is not none %}{{ m.quiz_taux }} %{% else %}–{% endif %}</td>
+      <td class="mono" style="text-align:right; font-weight:700;">{{ m.points }}</td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+
+{# ------------------------------------------------------------------ #}
 {% elif tab == 'membres' %}
 {% if invite_link %}
 <div class="panel">
@@ -96,11 +136,20 @@
 
 <section class="panel">
   <h2>Membres</h2>
-  <table><thead><tr><th>Nom</th><th class="hide-sm">Email</th><th>Rôle</th><th></th></tr></thead><tbody>
+  {% if is_admin %}<datalist id="equipesConnues">{% for e in vigilance.noms_equipes %}<option value="{{ e }}">{% endfor %}</datalist>{% endif %}
+  <table><thead><tr><th>Nom</th><th class="hide-sm">Email</th><th>Équipe</th><th>Rôle</th><th></th></tr></thead><tbody>
   {% for m in members %}
     <tr>
       <td>{{ m.display_name or m.email.split('@')[0] }}</td>
       <td class="hide-sm mono muted">{{ m.email }}</td>
+      <td>
+        {% if is_admin %}
+        <form method="POST" action="/entreprise/{{ org.id }}/membres/{{ m.id }}/equipe" class="inline vg-equipe-form">
+          <input name="equipe" value="{{ m.team or '' }}" maxlength="40" list="equipesConnues" placeholder="Aucune" aria-label="Équipe de {{ m.email }}">
+          <button class="btn small ghost" type="submit">OK</button>
+        </form>
+        {% else %}<span class="muted">{{ m.team or '–' }}</span>{% endif %}
+      </td>
       <td>
         {% if member.role == 'owner' and m.role != 'owner' %}
         <form method="POST" action="/entreprise/{{ org.id }}/membres/{{ m.id }}/role" class="inline">
@@ -187,6 +236,12 @@
 {% if pending_request %}
 <div class="alert ok">Demande de passage au palier <strong>{{ plans[pending_request.requested_plan].name }}</strong> en cours de traitement (envoyée le {{ pending_request.created_at[:10] }}). Nous vous contactons au {{ pending_request.contact_phone }}.</div>
 {% endif %}
+{% if org.plan_expires_at and org.plan != 'corail' %}
+<div class="panel" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:16px 22px;">
+  <div><strong>{{ plan.name }}</strong> <span class="muted">· actif jusqu'au {{ org.plan_expires_at[8:10] }}/{{ org.plan_expires_at[5:7] }}/{{ org.plan_expires_at[:4] }}</span></div>
+  {% if is_admin and org.plan in payable_plans %}<a class="btn small" href="/entreprise/{{ org.id }}/abonnement/payer?palier={{ org.plan }}">Prolonger</a>{% endif %}
+</div>
+{% endif %}
 <div class="plans">
   {% for code in plan_order %}{% set p = plans[code] %}
   <div class="plan {% if code == org.plan %}current{% endif %}">
@@ -194,27 +249,48 @@
     <div class="muted" style="font-size:12px; margin-top:4px;">{{ p.tagline }}</div>
     <div class="price">{{ format_price(p) }}</div>
     <ul>{% for f in p.features %}<li>{{ f }}</li>{% endfor %}</ul>
-    <div class="spacer" style="min-height:14px;"></div>
-    {% if code == org.plan %}<span class="pill accent" style="align-self:flex-start;">Palier actuel</span>{% endif %}
+    <div class="spacer" style="min-height:16px;"></div>
+    {% if code == org.plan %}<span class="pill accent" style="align-self:flex-start; margin-top:14px;">Palier actuel</span>
+    {% elif is_admin and code in payable_plans %}<a class="btn plan-cta" href="/entreprise/{{ org.id }}/abonnement/payer?palier={{ code }}">Passer à {{ p.name }}</a>
+    {% elif is_admin and p.price_fcfa_month is none %}<a class="btn ghost plan-cta" href="#devis">Demander un devis</a>
+    {% endif %}
   </div>
   {% endfor %}
 </div>
+{% if not is_admin %}<p class="muted" style="font-size:12px; margin-top:12px;">Seuls les administrateurs de l'organisation peuvent changer de palier.</p>{% endif %}
 
 {% if is_admin %}
-<section class="panel" style="margin-top:18px;">
-  <h2>Changer de palier</h2>
-  <p class="desc">Choisissez le palier : l'équipe FishGuard vous rappelle pour finaliser le paiement (Mobile Money ou virement) et active le palier dans la journée.</p>
+<section class="panel" id="devis" style="margin-top:18px; scroll-margin-top:20px;">
+  <h2>Besoin d'un devis ou d'un autre moyen de paiement ?</h2>
+  <p class="desc">Pour l'offre Enterprise, un virement ou une facture au nom de votre structure : laissez votre numéro, l'équipe FishGuard vous rappelle et active le palier dans la journée.</p>
   <form method="POST" action="/entreprise/{{ org.id }}/abonnement/demande">
     <div class="row">
       <div><label for="plan">Palier souhaité</label>
-        <select id="plan" name="plan">{% for code in plan_order %}{% if code != org.plan %}<option value="{{ code }}">{{ plans[code].name }} — {{ format_price(plans[code]) }}</option>{% endif %}{% endfor %}</select></div>
+        <select id="plan" name="plan">{% for code in plan_order|reverse %}{% if code != org.plan %}<option value="{{ code }}">{{ plans[code].name }} — {{ format_price(plans[code]) }}</option>{% endif %}{% endfor %}</select></div>
       <div><label for="phone">Téléphone (WhatsApp / Mobile Money)</label><input id="phone" name="contact_phone" required placeholder="+228 90 00 00 00" value="{{ org.contact_phone or '' }}"></div>
     </div>
     <label for="msg">Message (facultatif)</label>
     <textarea id="msg" name="message" maxlength="1000" placeholder="Nombre d'employés, besoins particuliers…"></textarea>
-    <button class="btn" type="submit" style="margin-top:14px;">Envoyer la demande</button>
+    <button class="btn ghost" type="submit" style="margin-top:14px;">Envoyer la demande</button>
   </form>
 </section>
+
+{% if payments %}
+<section class="panel">
+  <h2>Historique des paiements</h2>
+  <table><thead><tr><th>Date</th><th>Palier</th><th class="hide-sm">Durée</th><th style="text-align:right;">Montant</th><th>Statut</th></tr></thead><tbody>
+  {% for pay in payments %}
+    <tr>
+      <td class="mono">{{ (pay.paid_at or pay.created_at)[:10] }}</td>
+      <td>{{ plans[pay.plan].name }}</td>
+      <td class="hide-sm">{{ pay.months }} mois</td>
+      <td class="mono" style="text-align:right;">{{ '{:,}'.format(pay.amount).replace(',', ' ') }} FCFA</td>
+      <td>{% if pay.status == 'approved' %}<span class="pill accent">Payé</span>{% elif pay.status in ('canceled', 'failed') %}<span class="pill">Annulé</span>{% else %}<span class="pill danger">{% if pay.status == 'declined' %}Refusé{% else %}À vérifier{% endif %}</span>{% endif %}{% if pay.provider == 'simulation' %} <span class="muted" style="font-size:11px;">test</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

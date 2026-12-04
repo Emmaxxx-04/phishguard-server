@@ -4,19 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Réglages — FishGuard</title>
-<link rel="icon" href="/static/img/favicon-48.png" sizes="48x48" type="image/png">
-<link rel="icon" href="/static/img/favicon-16.png" sizes="16x16" type="image/png">
-<link rel="icon" href="/static/img/favicon-128.png" sizes="128x128" type="image/png">
-<script>
-  // Applique le theme AVANT le premier rendu, pour eviter un flash de la
-  // mauvaise couleur au chargement. Ordre de priorite : choix explicite
-  // deja enregistre > preference systeme > sombre par defaut.
-  (function(){
-    var saved = localStorage.getItem('fishguard-theme');
-    var theme = saved || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-  })();
-</script>
 <style>
   :root{
     /* Palette "carnet de bord maritime" : eau profonde + laiton d'hameçon,
@@ -389,6 +376,21 @@
   .settings-card .key-box-btn:hover{color:var(--text); border-color:var(--accent); background:rgba(79,224,194,0.08); transform:none; box-shadow:none;}
   .key-box-btn svg{width:15px; height:15px;}
   .settings-card .key-box-btn.copied{color:var(--safe); border-color:var(--safe);}
+  .key-new{border:1px solid rgba(79,224,194,0.45); background:rgba(79,224,194,0.07); border-radius:12px; padding:14px; margin-bottom:16px;}
+  .key-new-title{font-weight:700; font-size:13.5px; color:var(--safe); margin-bottom:4px;}
+  .key-new p{color:var(--muted); font-size:12.5px; margin:0 0 10px; line-height:1.5;}
+  .key-note{color:var(--muted); font-size:12.5px; line-height:1.55; background:var(--panel-2); border:1px dashed var(--line); border-radius:9px; padding:10px 12px; margin-bottom:6px;}
+  .key-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;}
+  .key-row{display:flex; align-items:center; gap:12px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px;}
+  .key-row-main{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px;}
+  .key-row-name{font-weight:600; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .key-row-meta{color:var(--muted); font-size:11.5px; line-height:1.5;}
+  .key-row form{margin:0; flex:0 0 auto;}
+  .settings-card button.key-revoke{width:auto; margin:0; padding:7px 12px; font-size:12px; font-weight:600; background:transparent; color:var(--danger); border:1px solid color-mix(in srgb, var(--danger) 55%, transparent); box-shadow:none;}
+  .settings-card button.key-revoke:hover{background:rgba(255,90,60,0.08); transform:none; box-shadow:none;}
+  .key-create-row{display:flex; gap:8px;}
+  .key-create-row input{flex:1 1 auto; min-width:0;}
+  .settings-card .key-create-row button{width:auto; margin:0; padding:0 18px; flex:0 0 auto;}
   .settings-card label{display:block; font-size:11px; color:var(--muted); margin:16px 0 6px; text-transform:uppercase; letter-spacing:0.04em; font-family:'JetBrains Mono',monospace;}
   .settings-card input{
     width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:9px;
@@ -551,8 +553,8 @@
   <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <img src="/static/img/logo.png" alt="FishGuard">
-      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></span>
+      <img src="/static/img/logo-marque.png" alt="FishGuard">
+      <span class="sidebar-brand-text"><span class="word-fish">Fish</span><span class="word-guard">Guard</span><small class="fg-slogan">On ne mord plus à l'hameçon</small></span>
     </div>
 
     <div class="sidebar-section-label">Surveillance</div>
@@ -560,7 +562,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
       <span class="nav-link-label">Dashboard</span>
     </a>
-    <a href="/#analyticsSection" class="nav-link">
+    <a href="/statistiques" class="nav-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="6"/><line x1="16" y1="20" x2="16" y2="14"/><line x1="22" y1="20" x2="22" y2="9"/></svg>
       <span class="nav-link-label">Statistiques</span>
     </a>
@@ -624,7 +626,7 @@
       <button class="mobile-menu-btn" onclick="openMobileSidebar()" aria-label="Ouvrir le menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
-      <div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
+      <img class="fg-marque-mobile" src="/static/img/logo-marque.png" alt=""><div class="sidebar-brand-text" style="font-size:14px;"><span class="word-fish">Fish</span><span class="word-guard">Guard</span></div>
     </div>
 
 
@@ -695,6 +697,10 @@
         <button type="button" role="tab" class="st-tab" id="tab-donnees" aria-controls="panel-donnees" data-tab="donnees">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
           Mes données
+        </button>
+        <button type="button" role="tab" class="st-tab" id="tab-theme" aria-controls="panel-theme" data-tab="theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>
+          Thème
         </button>
       </div>
 
@@ -788,31 +794,61 @@
               <span class="settings-card-icon tone-warn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2 12.5 10.5"/><circle cx="7.5" cy="15.5" r="4.5"/><path d="M15 8l3 3"/><path d="M17.5 5.5 20 8"/></svg>
               </span>
-              <h2>Clé API</h2>
+              <h2>Clés API</h2>
             </div>
             <div class="desc">
-              Utilisée par l'extension navigateur, l'application mobile, ou tout autre client externe
+              Utilisées par l'extension navigateur, l'application mobile, ou tout autre client externe
               pour identifier vos analyses — à mettre dans l'en-tête HTTP <code>X-API-Key</code> de chaque requête.
-              Ne la partage avec personne.
+              Une clé par appareil : vous pouvez en révoquer une sans toucher aux autres. Ne les partagez avec personne.
             </div>
             <div class="st-clients">
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><line x1="12" y1="3" x2="12" y2="8.5"/></svg>Extension</span>
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Appli mobile</span>
               <span class="st-client"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>API</span>
             </div>
-            <div class="key-box">
-              <span class="key-box-text" id="apiKeyText" data-key="{{ user.api_key }}">••••••••••••••••••••••••••••••••••••••••••••••</span>
-              <div class="key-box-actions">
-                <button type="button" class="key-box-btn" id="toggleKeyBtn" title="Afficher/masquer la clé" aria-label="Afficher ou masquer la clé API">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-                <button type="button" class="key-box-btn" id="copyKeyBtn" title="Copier la clé" aria-label="Copier la clé API">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                </button>
+            {% if new_key %}
+            <div class="key-new" role="status">
+              <div class="key-new-title">Clé « {{ new_key_name }} » créée</div>
+              <p>Copiez-la maintenant : pour votre sécurité, FishGuard n'en garde qu'une empreinte et ne pourra plus vous l'afficher.</p>
+              <div class="key-box">
+                <span class="key-box-text" id="newApiKey">{{ new_key }}</span>
+                <div class="key-box-actions">
+                  <button type="button" class="key-box-btn" id="copyKeyBtn" data-copy="newApiKey" title="Copier la clé" aria-label="Copier la clé API">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
-            <form method="POST" action="/settings/regenerate-key" onsubmit="return confirm('Régénérer la clé invalidera l\'ancienne partout où elle est utilisée (extension, mobile). Continuer ?');">
-              <button type="submit" class="secondary">Régénérer la clé</button>
+            {% elif notice == "revoked" %}
+            <div class="key-note">Clé révoquée : elle ne fonctionne plus nulle part.</div>
+            {% endif %}
+
+            {% macro fr_date(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+            {% set active_keys = api_keys | selectattr("revoked_at", "none") | list %}
+            {% if active_keys %}
+            <ul class="key-list" aria-label="Clés API actives">
+              {% for k in active_keys %}
+              <li class="key-row">
+                <div class="key-row-main">
+                  <span class="key-row-name">{{ k.name }}</span>
+                  <span class="key-row-meta"><code>{{ k.key_prefix }}…</code> · créée le {{ fr_date(k.created_at) }} · {% if k.last_used_at %}utilisée le {{ fr_date(k.last_used_at) }}{% else %}jamais utilisée{% endif %}</span>
+                </div>
+                <form method="POST" action="/settings/api-keys/{{ k.id }}/revoke" onsubmit="return confirm('Révoquer cette clé ? L\'appareil qui l\'utilise ne pourra plus analyser tant que vous ne l\'aurez pas reconnecté.');">
+                  <button type="submit" class="key-revoke">Révoquer</button>
+                </form>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <div class="key-note">Aucune clé active. L'extension en crée une automatiquement quand vous cliquez sur « Récupérer ma clé automatiquement » dans ses réglages ; sinon, créez-en une ici.</div>
+            {% endif %}
+
+            <form method="POST" action="/settings/api-keys" class="key-create">
+              <label for="newKeyName">Nouvelle clé</label>
+              <div class="key-create-row">
+                <input type="text" id="newKeyName" name="name" maxlength="60" placeholder="Ex. : Téléphone Android" required>
+                <button type="submit">Créer</button>
+              </div>
             </form>
           </div>
 
@@ -900,6 +936,21 @@
           </div>
         </div>
       </div>
+
+      {# ===== Onglet 4 : Theme (liste et application dans _theme.html) ===== #}
+      <div class="st-panel" role="tabpanel" id="panel-theme" aria-labelledby="tab-theme" hidden>
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-icon tone-accent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <h2>Thème</h2>
+          </div>
+          <div class="desc">Le thème change tout de suite et reste enregistré sur votre compte : vous le retrouvez sur vos autres appareils.
+            Le bouton lune / soleil en haut des pages passe du dernier thème clair au dernier thème sombre choisis.</div>
+          <div id="fgThemes" role="radiogroup" aria-label="Thème"></div>
+        </div>
+      </div>
     </div>
 
     <footer>FishGuard — on ne mord plus à l'hameçon<br><span style="font-size:12px;"><a href="/conditions" style="color:inherit;">Conditions</a> · <a href="/confidentialite" style="color:inherit;">Confidentialité</a> · <a href="/mentions-legales" style="color:inherit;">Mentions légales</a></span></footer>
@@ -908,37 +959,64 @@
 
 <script>
 /* =========================================================
-   Cle API : masquee par defaut, bouton oeil pour afficher/
-   masquer, bouton pour copier dans le presse-papiers.
+   Reglages > Theme : une vignette par theme, appliquee au clic.
    ========================================================= */
 (function(){
-  const keyEl = document.getElementById('apiKeyText');
-  const toggleBtn = document.getElementById('toggleKeyBtn');
-  const copyBtn = document.getElementById('copyKeyBtn');
-  if(!keyEl || !toggleBtn || !copyBtn) return;
-
-  const realKey = keyEl.getAttribute('data-key');
-  const masked = '•'.repeat(Math.max(realKey.length, 24));
-  let visible = false;
-
-  const eyeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>';
-  const eyeOffIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
-  toggleBtn.addEventListener('click', () => {
-    visible = !visible;
-    keyEl.textContent = visible ? realKey : masked;
-    toggleBtn.innerHTML = visible ? eyeOffIcon : eyeIcon;
+  const box = document.getElementById('fgThemes');
+  if(!box || !window.fgTheme) return;
+  const GROUPES = [
+    ['auto', ''],
+    ['clairs', 'Clairs'],
+    ['sombres', 'Sombres'],
+    ['styles', 'Styles essayés pour la nouvelle identité (couleurs et polices)']
+  ];
+  const apercu = (id, menu) => '<div class="fg-apercu" data-palette="' + id + '">' +
+    (menu ? '<div class="a-menu"><i></i><i></i><i></i></div>' : '') +
+    '<div class="a-corps"><span class="a-titre">Aa</span><span class="a-carte"><b></b><s></s></span></div></div>';
+  let html = '';
+  GROUPES.forEach(([g, titre]) => {
+    const items = fgTheme.liste.filter(t => t.groupe === g);
+    if(titre) html += '<div class="fg-themes-groupe">' + titre + '</div>';
+    html += '<div class="fg-themes">';
+    items.forEach(t => {
+      const vue = t.id === 'auto'
+        ? '<div class="fg-split">' + apercu('clair', false) + apercu('aubergine', false) + '</div>'
+        : apercu(t.id, true);
+      html += '<button type="button" role="radio" class="fg-theme' + (t.id === 'auto' ? ' fg-auto' : '') +
+        '" data-id="' + t.id + '" aria-checked="false">' + vue +
+        '<span class="fg-theme-nom">' + t.nom + (t.note ? ' <small>' + t.note + '</small>' : '') + '</span></button>';
+      if(t.polices) fgTheme.polices(t);
+    });
+    html += '</div>';
   });
+  box.innerHTML = html;
+  const marquer = () => box.querySelectorAll('.fg-theme').forEach(b =>
+    b.setAttribute('aria-checked', b.dataset.id === fgTheme.actuel() ? 'true' : 'false'));
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.fg-theme');
+    if(!b) return;
+    fgTheme.choisir(b.dataset.id);
+    marquer();
+  });
+  marquer();
+})();
+</script>
 
+<script>
+/* =========================================================
+   Nouvelle cle API : affichee une seule fois, bouton Copier.
+   ========================================================= */
+(function(){
+  const copyBtn = document.getElementById('copyKeyBtn');
+  const keyEl = document.getElementById('newApiKey');
+  if(!copyBtn || !keyEl) return;
+  const copyIcon = copyBtn.innerHTML;
   copyBtn.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(realKey);
+      await navigator.clipboard.writeText(keyEl.textContent.trim());
       copyBtn.classList.add('copied');
       copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-      setTimeout(() => {
-        copyBtn.classList.remove('copied');
-        copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-      }, 1800);
+      setTimeout(() => { copyBtn.classList.remove('copied'); copyBtn.innerHTML = copyIcon; }, 1800);
     } catch(e) {
       console.warn('Copie impossible :', e);
     }
@@ -946,10 +1024,8 @@
 })();
 
 function toggleTheme(){
-  const root = document.documentElement;
-  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('fishguard-theme', next);
+  // Lune/soleil : dernier theme sombre ou clair choisi (voir _theme.html).
+  if(window.fgTheme) window.fgTheme.basculer();
 }
 (function(){
   const sidebar = document.getElementById('sidebar');
@@ -1113,226 +1189,7 @@ function closeMobileSidebar(){
    et au logo, en arrière-plan pur (pointer-events désactivés,
    n'interfère jamais avec l'usage du tableau de bord).
    ========================================================= */
-(function(){
-  const canvas = document.getElementById('oceanBg');
-  const ctx = canvas.getContext('2d');
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  let W, H, DPR;
-  function resize(){
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.width = window.innerWidth * DPR;
-    H = canvas.height = window.innerHeight * DPR;
-    canvas.style.width = window.innerWidth + 'px';
-    canvas.style.height = window.innerHeight + 'px';
-    ctx.setTransform(DPR,0,0,DPR,0,0);
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  function isLight(){ return document.documentElement.getAttribute('data-theme') === 'light'; }
-  function fishColors(){
-    return isLight()
-      ? ['#2B2C8C', '#127A63', '#4B47B8', '#1E8A6A']   // plus saturé/sombre pour rester lisible sur fond clair
-      : ['#4FE0C2', '#7FE9D4', '#C9C6FF', '#9D98FF'];
-  }
-  function hookColor(){ return isLight() ? '#B5650D' : '#FFC53D'; }
-
-  const FISH_COUNT = window.innerWidth < 720 ? 5 : 9;
-
-  function makeFish(){
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const colors = fishColors();
-    return {
-      x: Math.random() * window.innerWidth,
-      y: 60 + Math.random() * (window.innerHeight - 160),
-      size: 11 + Math.random() * 10,
-      speed: (0.18 + Math.random() * 0.28) * dir,
-      dir,
-      color: colors[Math.floor(Math.random()*colors.length)],
-      wob: Math.random() * Math.PI * 2,
-      opacity: (isLight() ? 0.14 : 0.20) + Math.random() * 0.12,
-      caught: false,
-    };
-  }
-
-  let fish = Array.from({length: FISH_COUNT}, makeFish);
-
-  // Recolore l'ensemble des poissons existants quand le theme change,
-  // sans interrompre l'animation en cours.
-  window.addEventListener('fishguard-theme-changed', () => {
-    const colors = fishColors();
-    fish.forEach(f => { f.color = colors[Math.floor(Math.random()*colors.length)]; });
-  });
-
-  // Hameçon : descend lentement, "attrape" un poisson proche, puis remonte.
-  let hook = null;
-  function spawnHook(){
-    const target = fish[Math.floor(Math.random()*fish.length)];
-    if(!target || target.caught) return;
-    hook = {
-      x: target.x,
-      y: -40,
-      state: 'down', // down -> catch -> up
-      targetY: target.y,
-      target,
-      t: 0,
-    };
-  }
-
-  function drawFish(f){
-    ctx.save();
-    ctx.translate(f.x, f.y + Math.sin(f.wob) * 4);
-    ctx.scale(f.dir, 1);
-    ctx.globalAlpha = f.opacity;
-    ctx.fillStyle = f.color;
-    // corps
-    ctx.beginPath();
-    ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // queue
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.9, 0);
-    ctx.lineTo(-f.size * 1.5, -f.size * 0.5);
-    ctx.lineTo(-f.size * 1.5, f.size * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    // nageoire dorsale (rappel du logo)
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.05, -f.size * 0.45);
-    ctx.lineTo(f.size * 0.15, -f.size * 0.95);
-    ctx.lineTo(f.size * 0.35, -f.size * 0.4);
-    ctx.closePath();
-    ctx.fill();
-    // oeil
-    ctx.globalAlpha = f.opacity * 1.6;
-    ctx.beginPath();
-    ctx.arc(f.size * 0.45, -f.size * 0.08, f.size * 0.09, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawSplash(x, y, t){
-    const r = 4 + t * 1.8;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, (isLight() ? 0.32 : 0.28) - t * 0.02);
-    ctx.strokeStyle = hookColor();
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawHook(h){
-    ctx.save();
-    // ligne de peche : un peu plus marquée pour qu'on suive bien sa trajectoire
-    ctx.globalAlpha = isLight() ? 0.42 : 0.38;
-    ctx.strokeStyle = hookColor();
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(h.x, 0);
-    ctx.lineTo(h.x, h.y);
-    ctx.stroke();
-    // hameçon : visible mais mesuré
-    ctx.globalAlpha = isLight() ? 0.45 : 0.5;
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(h.x, h.y + 6, 6, 0.3, Math.PI * 1.35);
-    ctx.stroke();
-    // pointe (petit trait pour lire clairement la forme d'hameçon)
-    ctx.beginPath();
-    ctx.moveTo(h.x - 5.5, h.y + 3.5);
-    ctx.lineTo(h.x - 6.5, h.y - 0.5);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Poisson accroché : suit desormais l'hamecon pendant qu'il remonte,
-  // au lieu de disparaitre instantanement. Se debat un peu (wiggle) et
-  // bascule progressivement à la verticale pour donner l'impression
-  // d'etre tiré hors de l'eau.
-  function drawCaughtFish(f, h){
-    const wiggle = Math.sin(h.t * 0.45) * (h.state === 'up' ? 5 : 9);
-    const tilt = h.state === 'up' ? Math.PI / 2.3 : Math.PI / 8;
-    ctx.save();
-    ctx.translate(h.x + wiggle, h.y + 9);
-    ctx.rotate(tilt * f.dir);
-    ctx.scale(f.dir, 1);
-    ctx.globalAlpha = Math.min(f.opacity * 1.6, 0.55);
-    ctx.fillStyle = f.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-f.size * 0.9, 0);
-    ctx.lineTo(-f.size * 1.5, -f.size * 0.5);
-    ctx.lineTo(-f.size * 1.5, f.size * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  let lastHookAttempt = 0;
-
-  function tick(ts){
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-    fish.forEach(f => {
-      if(f.caught) return;
-      f.x += f.speed;
-      f.wob += 0.02;
-      if(f.x < -30) f.x = window.innerWidth + 30;
-      if(f.x > window.innerWidth + 30) f.x = -30;
-      drawFish(f);
-    });
-
-    if(hook){
-      if(hook.state === 'down'){
-        hook.y += 1.8;
-        if(hook.y >= hook.targetY){
-          hook.state = 'catch';
-          hook.target.caught = true;
-          hook.t = 0;
-        }
-      } else if(hook.state === 'catch'){
-        hook.t += 1;
-        drawSplash(hook.x, hook.y, hook.t);
-        if(hook.t > 18){ hook.state = 'up'; }
-      } else if(hook.state === 'up'){
-        hook.y -= 2.4;
-        hook.t += 1;
-        if(hook.y <= -40){
-          const idx = fish.indexOf(hook.target);
-          if(idx !== -1) fish[idx] = makeFish();
-          hook = null;
-        }
-      }
-      if(hook){
-        if(hook.state === 'catch' || hook.state === 'up'){
-          drawCaughtFish(hook.target, hook);
-        }
-        drawHook(hook);
-      }
-    }
-
-    if(!prefersReducedMotion){
-      if(!hook && ts - lastHookAttempt > 4000 + Math.random()*3500){
-        lastHookAttempt = ts;
-        spawnHook();
-      }
-      requestAnimationFrame(tick);
-    }
-  }
-
-  if(!prefersReducedMotion){
-    requestAnimationFrame(tick);
-  } else {
-    // Etat statique respectueux de prefers-reduced-motion : un seul rendu, pas de boucle.
-    fish.forEach(drawFish);
-  }
-})();
+/* Fond sous-marin : voir static/js/ocean.js (charge par _theme.html). */
 </script>
 
 </body>
