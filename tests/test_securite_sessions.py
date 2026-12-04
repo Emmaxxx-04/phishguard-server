@@ -106,6 +106,8 @@ def test_en_tetes_de_securite(client, user):
     res = client.get("/login")
     csp = res.headers["Content-Security-Policy"]
     assert "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+    # Paiement : la redirection du formulaire vers FedaPay doit etre permise
+    assert "form-action 'self' https://*.fedapay.com" in csp
     assert "Permissions-Policy" in res.headers
     email, password, _ = user
     login(client, email, password)
