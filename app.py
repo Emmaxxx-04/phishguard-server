@@ -30,6 +30,7 @@ from security import (
     RateLimiter, safe_next_url, client_ip, is_same_origin, mask_email, hash_token,
     clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
 )
+from payments import build_provider
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
 from user_keys import (init_user_key_tables, create_user_key, resolve_user_key, revoke_user_key,
                        revoke_raw_key, list_user_keys, MAX_ACTIVE_KEYS)
@@ -148,6 +149,10 @@ def _csrf_origin_check():
     concernes : un site tiers ne connait pas la cle."""
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.headers.get("X-API-Key"):
         if request.path == "/api/extension/connect" and is_extension_origin(request.headers.get("Origin")):
+            return None
+        # Webhook du prestataire de paiement : sans cookie, et son contenu
+        # n'est jamais cru (la transaction est relue chez FedaPay).
+        if request.path == "/paiement/webhook":
             return None
         if not is_same_origin(request):
             if request.path.startswith("/api/"):
@@ -2776,6 +2781,7 @@ register_organizations(
     app, get_db=get_db, login_required=login_required, send_email=send_email,
     base_url=lambda: APP_BASE_URL, is_admin=_is_fishguard_admin,
     limiter=RateLimiter(limit=30, window=60 * 60),
+    payment_provider=build_provider(os.environ, is_production=IS_PRODUCTION),
 )
 register_reports(
     app, get_db=get_db, login_required=login_required, resolve_user_id=resolve_current_user_id,
