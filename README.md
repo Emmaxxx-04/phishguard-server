@@ -87,6 +87,8 @@ python app.py
 
 Le dashboard est accessible sur `http://localhost:5000`.
 
+Diagnostic de l'envoi d'emails : un administrateur (voir `ADMIN_EMAILS`) peut ouvrir `/admin/email` pour voir le transport détecté, le dernier échec et s'envoyer un email de test.
+
 ## Configuration
 
 Toutes les clés sensibles se configurent via un fichier `.env` à la racine (jamais en dur dans le code) :
@@ -98,13 +100,26 @@ IMAP_USER=ton.email.test@gmail.com
 IMAP_PASSWORD=xxxx-xxxx-xxxx-xxxx
 IMAP_POLL_SECONDS=15
 
+# Envoi d'emails (vérification de compte, mot de passe oublié, invitations, contact)
+# Sur Render, utiliser Brevo : l'offre gratuite de Render bloque le SMTP sortant.
+BREVO_API_KEY=xkeysib-...             # clé API Brevo (brevo.com, offre gratuite : 300 emails/jour)
+EMAIL_FROM=no-reply@fishguard.me      # expéditeur validé chez Brevo (domaine ou adresse)
+EMAIL_FROM_NAME=FishGuard
+CONTACT_EMAIL=contact@fishguard.me    # reçoit le formulaire "Nous contacter" (défaut : EMAIL_FROM)
+APP_BASE_URL=https://fishguard.me     # adresse du site dans les liens envoyés
+# Alternative en local : SMTP (ex. Gmail avec mot de passe d'application)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+
 # Enrichissement Threat Intelligence (optionnel)
 VIRUSTOTAL_API_KEY=
 URLSCAN_API_KEY=
 
 # Offre entreprise
 ADMIN_EMAILS=moi@exemple.com          # comptes qui valident les paliers (/admin/entreprises)
-SALES_EMAIL=ventes@exemple.com        # reçoit les demandes d'abonnement (défaut : SMTP_USER)
+SALES_EMAIL=ventes@exemple.com        # reçoit les demandes d'abonnement (défaut : CONTACT_EMAIL)
 FEDAPAY_SECRET_KEY=sk_sandbox_...    # paiement en ligne des paliers (Flooz, T-Money, carte) ; sans clé en production : demande de rappel
 FEDAPAY_ENV=sandbox                  # "live" une fois le compte marchand validé
 # Webhook FedaPay à déclarer : https://fishguard.me/paiement/webhook

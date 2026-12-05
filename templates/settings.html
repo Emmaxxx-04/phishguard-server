@@ -415,6 +415,9 @@
     background:rgba(79,224,194,0.12); color:var(--safe); border:1px solid rgba(79,224,194,0.35);
   }
   .settings-status-pill svg{width:13px; height:13px; flex:0 0 auto;}
+  .email-notice{margin:10px 0 0; font-size:13px; padding:8px 10px; border-radius:8px; border:1px solid;}
+  .email-notice.ok{color:var(--safe); border-color:currentColor;}
+  .email-notice.warn{color:var(--warn); border-color:currentColor;}
   .settings-status-pill.unverified{background:rgba(255,176,32,0.12); color:var(--warn); border-color:rgba(255,176,32,0.35);}
 
   .settings-card .link-btn{
@@ -725,6 +728,14 @@
               <form method="POST" action="/settings/resend-verification" style="display:inline;">
                 <button type="submit" class="link-btn">Renvoyer l'email de confirmation</button>
               </form>
+              {% endif %}
+              {% if email_notice %}
+              <p class="email-notice {{ 'ok' if email_notice == 'sent' else 'warn' }}" role="status">
+                {% if email_notice == 'sent' %}Email envoyé à {{ user.email }}. Pensez à regarder dans les spams.
+                {% elif email_notice == 'limit' %}Trop de renvois en peu de temps. Réessayez dans une heure.
+                {% elif email_notice == 'unconfigured' %}L'envoi d'emails n'est pas encore activé sur ce serveur. Réessayez plus tard.
+                {% else %}L'email n'a pas pu partir. Réessayez dans quelques minutes ; si le problème continue, écrivez-nous via « Nous contacter ».{% endif %}
+              </p>
               {% endif %}
             </div>
 

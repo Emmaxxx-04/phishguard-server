@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 import psycopg2
 import psycopg2.extras
-from flask import Flask, request, jsonify, render_template, send_from_directory, session, redirect, url_for, g, make_response
+from flask import Flask, request, jsonify, render_template, render_template_string, send_from_directory, session, redirect, url_for, g, make_response
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -264,42 +264,123 @@ def decrypt_secret(token):
 
 # =============================================================================
 # Envoi d'emails (verification de compte, changement d'email, mot de passe
-# oublie) via un compte Gmail dedie, configure par variables d'environnement -
-# meme principe que la boite IMAP surveillee, mais en sortie cette fois.
+# oublie, invitations, formulaire de contact).
+#
+# Deux transports, choisis automatiquement :
+#  - API HTTP de Brevo (BREVO_API_KEY) : a utiliser sur Render. Depuis
+#    septembre 2025, les services gratuits de Render bloquent les ports SMTP
+#    sortants (25, 465, 587) : une connexion a smtp.gmail.com y echoue
+#    toujours, alors qu'une requete HTTPS passe.
+#  - SMTP classique (SMTP_USER / SMTP_PASSWORD), pour un poste local ou un
+#    hebergement qui laisse passer le SMTP.
 # =============================================================================
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
-SMTP_FROM_NAME = "FishGuard"
+BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+# Adresse d'expedition : doit etre validee chez Brevo (expediteur ou domaine).
+EMAIL_FROM = os.getenv("EMAIL_FROM") or SMTP_USER
+EMAIL_FROM_NAME = os.getenv("EMAIL_FROM_NAME", "FishGuard")
+SMTP_FROM_NAME = EMAIL_FROM_NAME
+# Adresse qui recoit les messages du formulaire "Nous contacter".
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL") or EMAIL_FROM
 APP_BASE_URL = os.getenv("APP_BASE_URL", "https://fishguard.me")
 
+# Dernier echec d'envoi, montre uniquement aux administrateurs
+# (/admin/email) pour diagnostiquer la production sans fouiller les journaux.
+LAST_EMAIL_ERROR = {"at": None, "detail": None}
 
+
+def email_transport():
+    """Transport utilise pour les envois : "brevo", "smtp" ou None si rien
+    n'est configure."""
+    if BREVO_API_KEY and EMAIL_FROM:
+        return "brevo"
+    if SMTP_USER and SMTP_PASSWORD:
+        return "smtp"
+    return None
+
+
+def _record_email_error(detail):
+    LAST_EMAIL_ERROR["at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    LAST_EMAIL_ERROR["detail"] = detail
+
+
+def _deliver_brevo(to_addr, subject, body_text, reply_to):
+    import requests
+    payload = {
+        "sender": {"name": EMAIL_FROM_NAME, "email": EMAIL_FROM},
+        "to": [{"email": to_addr}],
+        "subject": subject,
+        "textContent": body_text,
+    }
+    if reply_to:
+        payload["replyTo"] = {"email": reply_to}
+    res = requests.post(
+        BREVO_API_URL, json=payload, timeout=15,
+        headers={"api-key": BREVO_API_KEY, "accept": "application/json"},
+    )
+    if res.status_code in (200, 201, 202):
+        return None
+    try:
+        message = res.json().get("message") or res.text
+    except ValueError:
+        message = res.text
+    return f"Brevo HTTP {res.status_code}: {str(message)[:300]}"
+
+
+def _deliver_smtp(to_addr, subject, body_text, reply_to):
+    import smtplib
+    from email.mime.text import MIMEText
+    msg = MIMEText(body_text, "plain", "utf-8")
+    msg["Subject"] = subject
+    msg["From"] = f"{EMAIL_FROM_NAME} <{EMAIL_FROM}>"
+    msg["To"] = to_addr
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    if SMTP_PORT == 465:
+        server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10)
+    else:
+        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10)
+    with server:
+        if SMTP_PORT != 465:
+            server.starttls()
+        server.login(SMTP_USER, SMTP_PASSWORD)
+        server.sendmail(EMAIL_FROM, [to_addr], msg.as_string())
+    return None
+
+
+def deliver_email(to_addr, subject, body_text, reply_to=None):
+    """Envoie un email en texte brut. Retourne (ok, detail_erreur). Ne leve
+    jamais d'exception : une panne d'envoi ne doit pas casser le site."""
+    transport = email_transport()
+    if transport is None:
+        detail = "aucun envoi configure (BREVO_API_KEY + EMAIL_FROM, ou SMTP_USER + SMTP_PASSWORD)"
+        print(f"[EMAIL] {detail} - email non envoye.")
+        _record_email_error(detail)
+        return False, detail
+    subject, reply_to = clean_header(subject), clean_header(reply_to) if reply_to else None
+    try:
+        if transport == "brevo":
+            error = _deliver_brevo(to_addr, subject, body_text, reply_to)
+        else:
+            error = _deliver_smtp(to_addr, subject, body_text, reply_to)
+    except Exception as e:
+        error = f"{transport}: {type(e).__name__}: {e}"
+        if transport == "smtp" and os.getenv("RENDER") and isinstance(e, OSError):
+            error += " (Render bloque le SMTP sur l'offre gratuite : utilisez BREVO_API_KEY)"
+    if error:
+        print(f"[EMAIL] Echec d'envoi vers {mask_email(to_addr)}: {error}")
+        _record_email_error(error)
+        return False, error
+    return True, None
 
 
 def send_email(to_addr, subject, body_text):
-    """Envoie un email simple en texte brut. Retourne True si l'envoi a
-    reussi, False sinon (jamais d'exception qui remonterait jusqu'a
-    l'utilisateur - une panne d'envoi ne doit pas casser le reste du site)."""
-    if not (SMTP_USER and SMTP_PASSWORD):
-        print("[EMAIL] SMTP_USER/SMTP_PASSWORD non configures - email non envoye.")
-        return False
-    try:
-        import smtplib
-        from email.mime.text import MIMEText
-        msg = MIMEText(body_text, "plain", "utf-8")
-        msg["Subject"] = subject
-        msg["From"] = f"{SMTP_FROM_NAME} <{SMTP_USER}>"
-        msg["To"] = to_addr
-
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_USER, [to_addr], msg.as_string())
-        return True
-    except Exception as e:
-        print(f"[EMAIL] Echec d'envoi vers {mask_email(to_addr)}: {type(e).__name__}: {e}")
-        return False
+    """Retourne True si l'envoi a reussi, False sinon."""
+    return deliver_email(to_addr, subject, body_text)[0]
 
 
 def create_email_token(user_id, purpose, hours_valid=24):
@@ -391,32 +472,15 @@ def send_password_reset_email(user_id, email_addr):
 
 def send_contact_message(name, from_email, subject, message_body):
     """Envoie un message du formulaire "Nous contacter" a l'adresse de
-    l'equipe (SMTP_USER), avec Reply-To positionne sur l'adresse de la
-    personne pour pouvoir lui repondre directement depuis n'importe quelle
-    messagerie. Toujours appele dans un thread separe (voir route /contact) -
-    ne doit jamais bloquer la requete HTTP le temps que le SMTP reponde."""
-    if not (SMTP_USER and SMTP_PASSWORD):
-        print("[EMAIL] SMTP_USER/SMTP_PASSWORD non configures - message de contact non envoye.")
+    l'equipe (CONTACT_EMAIL), avec Reply-To positionne sur l'adresse de la
+    personne pour pouvoir lui repondre directement. Toujours appele dans un
+    thread separe (voir route /contact)."""
+    if not CONTACT_EMAIL:
+        print("[EMAIL] Aucune adresse de contact configuree - message non envoye.")
         return False
-    try:
-        import smtplib
-        from email.mime.text import MIMEText
-        name, from_email, subject = clean_header(name), clean_header(from_email), clean_header(subject)
-        body = f"De : {name} <{from_email}>\n\n{message_body}"
-        msg = MIMEText(body, "plain", "utf-8")
-        msg["Subject"] = f"[FishGuard - Nous contacter] {subject}"
-        msg["From"] = f"{SMTP_FROM_NAME} <{SMTP_USER}>"
-        msg["To"] = SMTP_USER
-        msg["Reply-To"] = from_email
-
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_USER, [SMTP_USER], msg.as_string())
-        return True
-    except Exception as e:
-        print(f"[EMAIL] Echec d'envoi du message de contact de {mask_email(from_email)}: {type(e).__name__}")
-        return False
+    name, from_email = clean_header(name), clean_header(from_email)
+    body = f"De : {name} <{from_email}>\n\n{message_body}"
+    return deliver_email(CONTACT_EMAIL, f"[FishGuard - Nous contacter] {subject}", body, reply_to=from_email)[0]
 
 
 # =============================================================================
@@ -1393,7 +1457,8 @@ def settings_theme():
 @app.route("/settings")
 @login_required
 def settings_page():
-    return _render_settings(notice=request.args.get("notice"))
+    return _render_settings(notice=request.args.get("notice"),
+                            email_notice=session.pop("email_notice", None))
 
 
 @app.route("/settings/api-keys", methods=["POST"])
@@ -1501,8 +1566,17 @@ def resend_verification():
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
         conn.close()
-    if user and not user["email_verified"] and EMAIL_SEND_LIMITER.hit(f"verif:{user['id']}"):
-        threading.Thread(target=send_verification_email, args=(user["id"], user["email"]), daemon=True).start()
+    if not user or user["email_verified"]:
+        return redirect(url_for("settings_page"))
+    if email_transport() is None:
+        session["email_notice"] = "unconfigured"
+    elif not EMAIL_SEND_LIMITER.hit(f"verif:{user['id']}"):
+        session["email_notice"] = "limit"
+    else:
+        # Envoi direct (et non en tache de fond) pour pouvoir dire a la
+        # personne si l'email est vraiment parti.
+        sent = send_verification_email(user["id"], user["email"])
+        session["email_notice"] = "sent" if sent else "failed"
     return redirect(url_for("settings_page"))
 
 
@@ -1579,7 +1653,7 @@ def check_qr_page():
 @app.route("/contact", methods=["GET", "POST"])
 @login_required
 def contact_page():
-    contact_email = os.getenv("SMTP_USER") or "contact@fishguard.me"
+    contact_email = CONTACT_EMAIL or "contact@fishguard.me"
 
     if request.method == "GET":
         return render_template(
@@ -2766,7 +2840,7 @@ def retention_loop():
 
 # Espace entreprise (offre B2B) : console /entreprise, administration /admin/entreprises
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
-app.config["FISHGUARD_SALES_EMAIL"] = os.getenv("SALES_EMAIL") or SMTP_USER
+app.config["FISHGUARD_SALES_EMAIL"] = os.getenv("SALES_EMAIL") or CONTACT_EMAIL
 
 
 def _is_fishguard_admin():
@@ -2775,6 +2849,47 @@ def _is_fishguard_admin():
     if ADMIN_EMAILS:
         return (session.get("user_email") or "").lower() in ADMIN_EMAILS
     return session.get("user_id") == 1
+
+
+@app.route("/admin/email", methods=["GET", "POST"])
+@login_required
+def admin_email_check():
+    """Diagnostic de l'envoi d'emails en production, reserve aux
+    administrateurs : configuration detectee, dernier echec, et envoi d'un
+    email de test a sa propre adresse avec l'erreur exacte en cas d'echec."""
+    if not _is_fishguard_admin():
+        return "Accès réservé aux administrateurs.", 403
+    result = None
+    if request.method == "POST":
+        ok, detail = deliver_email(
+            session.get("user_email"), "Test d'envoi — FishGuard",
+            "Si vous lisez ce message, l'envoi d'emails de FishGuard fonctionne.\n\n— FishGuard",
+        )
+        result = {"ok": ok, "detail": detail}
+    return render_template_string(_ADMIN_EMAIL_TEMPLATE, transport=email_transport(),
+                                  sender=EMAIL_FROM, base_url=APP_BASE_URL,
+                                  on_render=bool(os.getenv("RENDER")), last=LAST_EMAIL_ERROR,
+                                  to=session.get("user_email"), result=result)
+
+
+_ADMIN_EMAIL_TEMPLATE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Envoi d'emails</title>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;line-height:1.5}
+.ok{color:#137333}.ko{color:#b3261e}code{background:#f1f3f4;padding:1px 4px;border-radius:3px;word-break:break-all}
+dt{font-weight:600;margin-top:10px}button{padding:8px 14px;margin-top:16px}</style></head><body>
+<h1>Envoi d'emails</h1>
+<dl>
+<dt>Transport</dt><dd>{% if transport == "brevo" %}<span class="ok">API Brevo (HTTPS)</span>
+{% elif transport == "smtp" %}SMTP{% if on_render %} <span class="ko">: bloqué par Render sur l'offre gratuite, passez à Brevo</span>{% endif %}
+{% else %}<span class="ko">aucun : définissez BREVO_API_KEY et EMAIL_FROM</span>{% endif %}</dd>
+<dt>Expéditeur</dt><dd><code>{{ sender or "non défini" }}</code></dd>
+<dt>Adresse du site dans les liens</dt><dd><code>{{ base_url }}</code></dd>
+<dt>Dernier échec</dt><dd>{% if last.at %}{{ last.at }} : <code>{{ last.detail }}</code>{% else %}aucun depuis le démarrage{% endif %}</dd>
+</dl>
+{% if result %}<p class="{{ 'ok' if result.ok else 'ko' }}">{% if result.ok %}Email de test envoyé à {{ to }}. Vérifiez la boîte de réception (et les spams).
+{% else %}Échec : <code>{{ result.detail }}</code>{% endif %}</p>{% endif %}
+<form method="POST"><button type="submit">M'envoyer un email de test</button></form>
+<p><a href="/settings">Retour aux réglages</a></p></body></html>"""
 
 
 register_organizations(
