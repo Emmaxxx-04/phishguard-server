@@ -493,6 +493,15 @@
   @keyframes st-panel-in{from{opacity:0; transform:translateY(12px)} to{opacity:1; transform:none}}
   .st-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; align-items:start;}
   @media(max-width:900px){ .st-grid{grid-template-columns:1fr;} }
+  .st-col{display:flex; flex-direction:column; gap:20px; min-width:0;}
+  .st-name-field{position:relative;}
+  .settings-card .st-name-field input{padding-right:62px;}
+  .st-name-count{position:absolute; right:12px; top:50%; transform:translateY(-50%); font:500 11px var(--f-mono,'JetBrains Mono'),monospace; color:var(--muted-dim); pointer-events:none;}
+  .st-name-count.near{color:var(--warn);}
+  .st-name-preview{display:flex; align-items:center; gap:10px; margin-top:12px; min-width:0;}
+  .st-name-preview-lbl{font:600 10.5px var(--f-mono,'JetBrains Mono'),monospace; text-transform:uppercase; letter-spacing:.06em; color:var(--muted-dim); flex:0 0 auto;}
+  .st-name-preview .st-name-pill{pointer-events:none; max-width:100%; min-width:0;}
+  .st-name-preview .user-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .st-grid .settings-card{margin-bottom:0; border-radius:20px; transition:border-color .2s, transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s;}
   .st-grid .settings-card:hover{transform:translateY(-3px); box-shadow:0 26px 50px -30px rgba(0,0,0,.8);}
   .st-panel.show .st-grid > *{animation:fg-rise .5s cubic-bezier(.2,.8,.2,1) both;}
@@ -707,6 +716,34 @@
       {# ===== Onglet 1 : Compte & securite ===== #}
       <div class="st-panel" role="tabpanel" id="panel-compte" aria-labelledby="tab-compte">
         <div class="st-grid">
+          <div class="st-col">
+          <div class="settings-card" id="carte-nom">
+            <div class="settings-card-header">
+              <span class="settings-card-icon tone-warn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              </span>
+              <h2>Nom d'utilisateur</h2>
+            </div>
+            <div class="desc">Le nom affiché dans le menu et sur votre accueil. Accents, espaces et emojis sont permis. Vous vous connectez toujours avec votre email.</div>
+            {% if notice == "name" %}
+            <p class="email-notice ok" role="status">Nom mis à jour.</p>
+            {% endif %}
+
+            <form method="POST" action="/settings/change-name" id="nameForm">
+              <label for="display_name">Nom affiché</label>
+              <div class="st-name-field">
+                <input type="text" id="display_name" name="display_name" required maxlength="{{ name_max }}" autocomplete="nickname"
+                       value="{{ user.display_name or user_name or '' }}" placeholder="Ex. Manu">
+                <span class="st-name-count" id="nameCount" aria-live="polite"></span>
+              </div>
+              <div class="st-name-preview" aria-hidden="true">
+                <span class="st-name-preview-lbl">Aperçu</span>
+                <span class="user-pill st-name-pill"><span class="user-avatar" id="namePreviewAvatar">{{ (user_name or "?")[0] | upper }}</span><span class="user-name" id="namePreviewText">{{ user_name or "Mon compte" }}</span></span>
+              </div>
+              <button type="submit">Enregistrer le nom</button>
+            </form>
+          </div>
+
           <div class="settings-card">
             <div class="settings-card-header">
               <span class="settings-card-icon tone-accent">
@@ -749,6 +786,7 @@
               <button type="submit">Changer d'adresse email</button>
             </form>
             <div class="settings-hint">Changer d'adresse email nécessite une nouvelle vérification.</div>
+          </div>
           </div>
 
           <div class="settings-card">
@@ -1190,6 +1228,26 @@ function closeMobileSidebar(){
    n'interfère jamais avec l'usage du tableau de bord).
    ========================================================= */
 /* Fond sous-marin : voir static/js/ocean.js (charge par _theme.html). */
+
+// Nom d'utilisateur : compteur et apercu en direct
+(function(){
+  var input = document.getElementById('display_name');
+  if(!input) return;
+  var max = parseInt(input.getAttribute('maxlength'), 10) || 40;
+  var count = document.getElementById('nameCount');
+  var av = document.getElementById('namePreviewAvatar');
+  var txt = document.getElementById('namePreviewText');
+  function update(){
+    var v = input.value.replace(/\s+/g, ' ').trim();
+    var n = Array.from(input.value).length;
+    count.textContent = n + '/' + max;
+    count.classList.toggle('near', n > max - 6);
+    txt.textContent = v || 'Mon compte';
+    av.textContent = v ? Array.from(v)[0].toUpperCase() : '?';
+  }
+  input.addEventListener('input', update);
+  update();
+})();
 </script>
 
 </body>

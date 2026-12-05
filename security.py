@@ -12,6 +12,7 @@ seul worker gunicorn (cf. Procfile). Avec plusieurs workers/instances, il
 faudra le deplacer dans Redis ou Postgres.
 """
 import hashlib
+import unicodedata
 import os
 import threading
 import time
@@ -108,6 +109,28 @@ def clean_header(value, max_len=200):
     """Retire les retours a la ligne d'une valeur destinee a un en-tete
     d'email (Subject, Reply-To) : empeche l'injection d'en-tetes."""
     return " ".join(str(value or "").split())[:max_len]
+
+
+DISPLAY_NAME_MAX = 40
+
+
+def clean_display_name(value):
+    """Nettoie un nom affiche choisi librement (accents, espaces, emojis).
+    Retire les caracteres invisibles ou de controle, dont ceux qui
+    retournent le sens du texte (U+202E) et servent a se faire passer pour
+    quelqu'un d'autre ; garde ceux qui composent les emojis (ZWJ, drapeaux).
+    L'echappement HTML reste fait par les gabarits."""
+    text = unicodedata.normalize("NFC", str(value or ""))
+    kept = []
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if ch == "\u200d" or 0xE0020 <= ord(ch) <= 0xE007F:
+            kept.append(ch)
+        elif cat in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"):
+            kept.append(" " if ch in "\t\n\r" else "")
+        else:
+            kept.append(ch)
+    return " ".join("".join(kept).split())
 
 
 # Politique de securite du contenu (CSP) : le navigateur refuse de charger

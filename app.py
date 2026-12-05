@@ -28,7 +28,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from analyzer import PhishingAnalyzer
 from security import (
     RateLimiter, safe_next_url, client_ip, is_same_origin, mask_email, hash_token,
-    clean_header, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
+    clean_header, clean_display_name, DISPLAY_NAME_MAX, CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY,
 )
 from payments import build_provider
 from organizations import init_org_tables, register_organizations, resolve_org_key, consume_quota, ORG_KEY_PREFIX
@@ -110,6 +110,9 @@ ACCOUNT_CHANGE_LIMITER = RateLimiter(limit=10, window=15 * 60)
 # Emails envoyes a la demande (renvoi de verification) et formulaire de contact
 EMAIL_SEND_LIMITER = RateLimiter(limit=3, window=60 * 60)
 CONTACT_LIMITER = RateLimiter(limit=5, window=60 * 60)
+# Changer de nom affiche : sans mot de passe, donc limite a part pour ne pas
+# bloquer un changement de mot de passe juste apres.
+DISPLAY_NAME_LIMITER = RateLimiter(limit=20, window=60 * 60)
 QUIZ_LIMITER = RateLimiter(limit=120, window=10 * 60)
 # Signalements communautaires : largement assez pour un usage honnete, trop
 # peu pour remplir la liste noire avec un script.
@@ -120,6 +123,7 @@ ALL_LIMITERS = [
     LOGIN_IP_LIMITER, LOGIN_EMAIL_LIMITER, REGISTER_LIMITER, PASSWORD_RESET_LIMITER,
     THREAT_INTEL_LIMITER, ANALYZE_LIMITER, ATTACHMENT_LIMITER, ACCOUNT_CHANGE_LIMITER,
     EMAIL_SEND_LIMITER, CONTACT_LIMITER, REPORT_LIMITER, KEY_CREATE_LIMITER, QUIZ_LIMITER,
+    DISPLAY_NAME_LIMITER,
 ]
 # Origines des extensions de navigateur autorisees a demander une cle avec le
 # cookie de session (POST /api/extension/connect). Une page web ne peut pas
@@ -169,10 +173,15 @@ def _check_session_version():
         return
     with DB_LOCK:
         conn = get_db()
-        row = conn.execute("SELECT session_version FROM users WHERE id = ?", (user_id,)).fetchone()
+        row = conn.execute("SELECT session_version, display_name, email FROM users WHERE id = ?", (user_id,)).fetchone()
         conn.close()
     if not row or row["session_version"] != session.get("sv", 0):
         session.clear()
+        return
+    # Meme requete : un nom change sur un appareil apparait aussi sur les autres.
+    name = row["display_name"] or row["email"].split("@")[0]
+    if session.get("user_name") != name:
+        session["user_name"] = name
 
 
 def _open_session(user_row):
@@ -1029,7 +1038,7 @@ def register_page():
 
     email_addr = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
-    display_name = request.form.get("display_name", "").strip()
+    display_name = clean_display_name(request.form.get("display_name", ""))[:DISPLAY_NAME_MAX]
 
     if not email_addr or not password:
         return render_template("register.html", error="Email et mot de passe requis."), 400
@@ -1419,7 +1428,7 @@ def _render_settings(error=None, status=200, mailbox_override=False, **extra):
         conn.close()
     resp = make_response(render_template(
         "settings.html", user=user, mailbox=mailbox, error=error, saved=False,
-        api_keys=api_keys, max_api_keys=MAX_ACTIVE_KEYS,
+        api_keys=api_keys, max_api_keys=MAX_ACTIVE_KEYS, name_max=DISPLAY_NAME_MAX,
         user_name=session.get("user_name"), **extra), status)
     if extra.get("new_key"):
         resp.headers["Cache-Control"] = "no-store"
@@ -1525,6 +1534,29 @@ def change_email():
     session["user_email"] = new_email
     threading.Thread(target=send_verification_email, args=(session["user_id"], new_email), daemon=True).start()
     return redirect(url_for("settings_page"))
+
+
+@app.route("/settings/change-name", methods=["POST"])
+@login_required
+def change_display_name():
+    """Nom affiche libre (accents, espaces, emojis). Ce n'est pas un
+    identifiant : la connexion se fait toujours par email."""
+    name = clean_display_name(request.form.get("display_name", ""))
+    if not name:
+        return _settings_with_error("Le nom d'utilisateur ne peut pas être vide.")
+    if len(name) > DISPLAY_NAME_MAX:
+        return _settings_with_error(f"Le nom d'utilisateur fait au plus {DISPLAY_NAME_MAX} caractères.")
+    if not DISPLAY_NAME_LIMITER.hit(f"u:{session['user_id']}"):
+        return _settings_with_error("Trop de changements de nom. Réessayez dans une heure.", 429)
+    with DB_LOCK:
+        conn = get_db()
+        try:
+            conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (name, session["user_id"]))
+            conn.commit()
+        finally:
+            conn.close()
+    session["user_name"] = name
+    return redirect(url_for("settings_page", notice="name"))
 
 
 @app.route("/settings/change-password", methods=["POST"])
