@@ -213,3 +213,16 @@ def test_format_des_prix():
     assert plans.format_price(plans.PLANS["enterprise"]) == "Sur devis"
     assert plans.format_price({"price_fcfa_month": 25000}) == "25 000 FCFA / mois"
     assert plans.format_limit(None) == "Illimité"
+
+
+def test_tous_les_onglets_dans_une_seule_page(client, user, no_email):
+    """Le changement d'onglet se fait dans le navigateur : chaque onglet est
+    deja dans la page, seul celui demande est visible."""
+    login(client, *user[:2])
+    org_id = create_org(client)
+    html = client.get(f"/entreprise/{org_id}?onglet=membres").get_data(as_text=True)
+    for tab in ("apercu", "vigilance", "membres", "cles", "abonnement"):
+        assert f'data-onglet="{tab}"' in html, tab
+    assert 'data-onglet="membres">' in html
+    assert 'data-onglet="apercu" hidden>' in html
+    assert "Menaces bloquées" in html and "Classement des équipes" in html and "Créer une clé API" in html

@@ -18,11 +18,13 @@
   <a class="tab {% if tab == 'abonnement' %}active{% endif %}" href="?onglet=abonnement">Abonnement</a>
 </nav>
 
-{% if error %}<div class="alert err" role="alert">{{ error }}</div>{% endif %}
-{% if notice %}<div class="alert ok" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="alert err msg-action" role="alert">{{ error }}</div>{% endif %}
+{% if notice %}<div class="alert ok msg-action" role="status">{{ notice }}</div>{% endif %}
 
 {# ------------------------------------------------------------------ #}
-{% if tab == 'apercu' %}
+{# Tous les onglets sont rendus d'un coup : on passe de l'un a l'autre sans
+   recharger la page (script en bas). Les liens ?onglet= restent valables. #}
+<div class="onglet" data-onglet="apercu"{% if tab != 'apercu' %} hidden{% endif %}>
 <div class="grid g4">
   <div class="stat danger"><div class="v">{{ stats.threats }}</div><div class="l">Menaces bloquées</div></div>
   <div class="stat"><div class="v">{{ stats.phishing }}</div><div class="l">Phishing</div></div>
@@ -72,7 +74,8 @@
 </div>
 
 {# ------------------------------------------------------------------ #}
-{% elif tab == 'vigilance' %}
+</div>
+<div class="onglet" data-onglet="vigilance"{% if tab != 'vigilance' %} hidden{% endif %}>
 {% set equipes_reelles = vigilance.equipes | rejectattr('sans_equipe') | list %}
 <section class="panel">
   <h2>Classement des équipes</h2>
@@ -111,7 +114,8 @@
 </section>
 
 {# ------------------------------------------------------------------ #}
-{% elif tab == 'membres' %}
+</div>
+<div class="onglet" data-onglet="membres"{% if tab != 'membres' %} hidden{% endif %}>
 {% if invite_link %}
 <div class="panel">
   <h2>Invitation envoyée à {{ invite_email }}</h2>
@@ -185,7 +189,9 @@
 {% endif %}
 
 {# ------------------------------------------------------------------ #}
-{% elif tab == 'cles' and is_admin %}
+</div>
+{% if is_admin %}
+<div class="onglet" data-onglet="cles"{% if tab != 'cles' %} hidden{% endif %}>
 {% if new_key %}
 <div class="panel" style="border-color:var(--accent);">
   <h2>Clé « {{ new_key_name }} » créée</h2>
@@ -232,7 +238,9 @@
 </section>
 
 {# ------------------------------------------------------------------ #}
-{% elif tab == 'abonnement' %}
+</div>
+{% endif %}
+<div class="onglet" data-onglet="abonnement"{% if tab != 'abonnement' %} hidden{% endif %}>
 {% if pending_request %}
 <div class="alert ok">Demande de passage au palier <strong>{{ plans[pending_request.requested_plan].name }}</strong> en cours de traitement (envoyée le {{ pending_request.created_at[:10] }}). Nous vous contactons au {{ pending_request.contact_phone }}.</div>
 {% endif %}
@@ -292,11 +300,43 @@
 </section>
 {% endif %}
 {% endif %}
-{% endif %}
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  // Changement d'onglet instantane : tout est deja dans la page, on bascule
+  // l'affichage et l'adresse (?onglet=) sans requete au serveur.
+  (function () {
+    var panneaux = document.querySelectorAll('.onglet[data-onglet]');
+    if (!panneaux.length || !window.history || !history.pushState) return;
+    function nomDe(href) {
+      var m = /^\?onglet=([a-z]+)$/.exec(href || '');
+      return m && document.querySelector('.onglet[data-onglet="' + m[1] + '"]') ? m[1] : null;
+    }
+    function afficher(nom) {
+      panneaux.forEach(function (p) { p.hidden = p.dataset.onglet !== nom; });
+      document.querySelectorAll('.tabs .tab').forEach(function (t) {
+        t.classList.toggle('active', nomDe(t.getAttribute('href')) === nom);
+      });
+      // Un message (erreur, confirmation) concerne l'action d'avant : on le retire.
+      document.querySelectorAll('.msg-action').forEach(function (m) { m.remove(); });
+    }
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a[href^="?onglet="]');
+      var nom = a && nomDe(a.getAttribute('href'));
+      if (!nom) return;
+      e.preventDefault();
+      afficher(nom);
+      history.pushState({ onglet: nom }, '', a.getAttribute('href'));
+      if (!a.classList.contains('tab')) window.scrollTo(0, 0);
+    });
+    window.addEventListener('popstate', function () {
+      var nom = new URLSearchParams(location.search).get('onglet');
+      afficher(document.querySelector('.onglet[data-onglet="' + nom + '"]') ? nom : 'apercu');
+    });
+  })();
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
       var text = document.getElementById(b.dataset.copy).textContent;

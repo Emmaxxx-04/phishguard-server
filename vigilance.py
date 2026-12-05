@@ -46,26 +46,14 @@ def niveau(points):
     return {"nom": nom, "seuil": seuil, "suivant": suivant[0], "suivant_nom": suivant[1], "progression": pct}
 
 
-def score(conn, user_id, depuis=None):
-    """Points de vigilance d'un compte (depuis une date « AAAA-MM-JJ ... » si donnee)."""
-    depuis = depuis or ""
-    quiz_jours = conn.execute("""
-        SELECT substr(created_at, 1, 10) AS jour,
-               SUM(CASE WHEN correcte THEN 1 ELSE 0 END) AS bonnes, COUNT(*) AS total
-        FROM quiz_reponses WHERE user_id = ? AND created_at >= ? GROUP BY substr(created_at, 1, 10)
-    """, (user_id, depuis)).fetchall()
+def _compter(quiz_jours, sig_jours):
+    """Points a partir des lignes par jour (quiz et signalements)."""
     pts_quiz, bonnes, total = 0, 0, 0
     for j in quiz_jours:
         b, t = int(j["bonnes"] or 0), int(j["total"] or 0)
         bonnes, total = bonnes + b, total + t
         pts_quiz += min(b * POINTS_BONNE + (t - b) * POINTS_PARTICIPATION, PLAFOND_QUIZ_JOUR)
 
-    sig_jours = conn.execute("""
-        SELECT substr(r.created_at, 1, 10) AS jour, COUNT(*) AS n,
-               SUM(CASE WHEN e.status = 'confirme' THEN 1 ELSE 0 END) AS confirmes
-        FROM blacklist_reports r JOIN blacklist_entries e ON e.id = r.entry_id
-        WHERE r.user_id = ? AND r.created_at >= ? GROUP BY substr(r.created_at, 1, 10)
-    """, (user_id, depuis)).fetchall()
     pts_sig, signalements, confirmes = 0, 0, 0
     for j in sig_jours:
         n, c = int(j["n"] or 0), int(j["confirmes"] or 0)
@@ -82,15 +70,59 @@ def score(conn, user_id, depuis=None):
     }
 
 
-def classement_organisation(conn, org_id):
-    """Points de chaque membre (depuis son arrivee) et classement des equipes."""
-    membres = conn.execute("""
-        SELECT u.id, u.email, u.display_name, m.role, m.joined_at, m.team FROM org_members m
-        JOIN users u ON u.id = m.user_id WHERE m.org_id = ?
-    """, (org_id,)).fetchall()
+def score(conn, user_id, depuis=None):
+    """Points de vigilance d'un compte (depuis une date « AAAA-MM-JJ ... » si donnee)."""
+    depuis = depuis or ""
+    quiz_jours = conn.execute("""
+        SELECT substr(created_at, 1, 10) AS jour,
+               SUM(CASE WHEN correcte THEN 1 ELSE 0 END) AS bonnes, COUNT(*) AS total
+        FROM quiz_reponses WHERE user_id = ? AND created_at >= ? GROUP BY substr(created_at, 1, 10)
+    """, (user_id, depuis)).fetchall()
+    sig_jours = conn.execute("""
+        SELECT substr(r.created_at, 1, 10) AS jour, COUNT(*) AS n,
+               SUM(CASE WHEN e.status = 'confirme' THEN 1 ELSE 0 END) AS confirmes
+        FROM blacklist_reports r JOIN blacklist_entries e ON e.id = r.entry_id
+        WHERE r.user_id = ? AND r.created_at >= ? GROUP BY substr(r.created_at, 1, 10)
+    """, (user_id, depuis)).fetchall()
+    return _compter(quiz_jours, sig_jours)
+
+
+def scores_organisation(conn, org_id):
+    """Comme score(..., depuis=arrivee) pour chaque membre, en deux requetes
+    au lieu de deux par membre (chaque requete coute un aller-retour vers la base)."""
+    quiz, sig = {}, {}
+    for r in conn.execute("""
+        SELECT q.user_id, substr(q.created_at, 1, 10) AS jour,
+               SUM(CASE WHEN q.correcte THEN 1 ELSE 0 END) AS bonnes, COUNT(*) AS total
+        FROM quiz_reponses q JOIN org_members m ON m.user_id = q.user_id AND m.org_id = ?
+        WHERE q.created_at >= COALESCE(m.joined_at, '')
+        GROUP BY q.user_id, substr(q.created_at, 1, 10)
+    """, (org_id,)).fetchall():
+        quiz.setdefault(r["user_id"], []).append(r)
+    for r in conn.execute("""
+        SELECT r.user_id, substr(r.created_at, 1, 10) AS jour, COUNT(*) AS n,
+               SUM(CASE WHEN e.status = 'confirme' THEN 1 ELSE 0 END) AS confirmes
+        FROM blacklist_reports r JOIN blacklist_entries e ON e.id = r.entry_id
+        JOIN org_members m ON m.user_id = r.user_id AND m.org_id = ?
+        WHERE r.created_at >= COALESCE(m.joined_at, '')
+        GROUP BY r.user_id, substr(r.created_at, 1, 10)
+    """, (org_id,)).fetchall():
+        sig.setdefault(r["user_id"], []).append(r)
+    return lambda user_id: _compter(quiz.get(user_id, []), sig.get(user_id, []))
+
+
+def classement_organisation(conn, org_id, membres=None):
+    """Points de chaque membre (depuis son arrivee) et classement des equipes.
+    `membres` : lignes deja chargees (id, email, display_name, joined_at, team)."""
+    if membres is None:
+        membres = conn.execute("""
+            SELECT u.id, u.email, u.display_name, m.role, m.joined_at, m.team FROM org_members m
+            JOIN users u ON u.id = m.user_id WHERE m.org_id = ?
+        """, (org_id,)).fetchall()
+    score_de = scores_organisation(conn, org_id)
     lignes = []
     for m in membres:
-        s = score(conn, m["id"], depuis=m["joined_at"])
+        s = score_de(m["id"])
         lignes.append({"id": m["id"], "nom": m["display_name"] or m["email"].split("@")[0],
                        "equipe": m["team"] or SANS_EQUIPE, "a_equipe": bool(m["team"]),
                        "points": s["points"], "niveau": s["niveau"]["nom"], "quiz_taux": s["quiz"]["taux"],

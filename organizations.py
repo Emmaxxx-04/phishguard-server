@@ -283,13 +283,15 @@ def register_organizations(app, *, get_db, login_required, send_email, base_url,
         pending_request = conn.execute(
             "SELECT * FROM plan_requests WHERE org_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
             (org["id"],)).fetchone()
+        # Tous les onglets sont rendus dans la meme page : le changement d'onglet
+        # se fait ensuite dans le navigateur, sans nouvelle requete au serveur.
         payments_ = conn.execute(
             "SELECT * FROM payments WHERE org_id = ? AND status <> 'pending' ORDER BY id DESC LIMIT 12",
-            (org["id"],)).fetchall() if tab == "abonnement" else []
-        stats = org_threat_stats(conn, org["id"]) if tab == "apercu" else None
+            (org["id"],)).fetchall()
+        stats = org_threat_stats(conn, org["id"])
         # Classement de vigilance (voir vigilance.py) ; les noms d'equipe
         # servent aussi a l'autocompletion de l'onglet Membres.
-        vigilance = classement_organisation(conn, org["id"]) if tab in ("vigilance", "membres") else None
+        vigilance = classement_organisation(conn, org["id"], membres=members)
         usage = month_usage(conn, org["id"])
         orgs = user_orgs(conn, session["user_id"])
         conn.close()

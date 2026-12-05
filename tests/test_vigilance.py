@@ -119,3 +119,25 @@ def test_points_comptes_depuis_l_arrivee(app_module, nouveau):
     _quiz(conn, u["id"], 1, 0, "2026-12-02")
     assert vg.score(conn, u["id"], depuis="2026-12-01 00:00:00")["points"] == 10
     conn.close()
+
+
+def test_scores_groupes_identiques_au_calcul_par_membre(client, app_module, nouveau):
+    """scores_organisation (2 requetes pour tous) == score() membre par membre."""
+    chef, a, b = nouveau("Chef"), nouveau("A"), nouveau("B")
+    client.post("/login", data={"email": chef["email"], "password": "motdepasse-solide"})
+    import re
+    org_id = int(re.search(r"/entreprise/(\d+)", client.post("/entreprise/creer", data={"name": "Groupe"}).headers["Location"]).group(1))
+    conn = app_module.get_db()
+    for m, arrivee in ((a, "2026-11-15 00:00:00"), (b, "2026-12-02 00:00:00")):
+        conn.execute("INSERT INTO org_members (org_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)",
+                     (org_id, m["id"], arrivee))
+    conn.commit()
+    for jour in ("2026-11-10", "2026-11-20", "2026-12-03"):
+        _quiz(conn, a["id"], 4, 2, jour)
+        _quiz(conn, b["id"], 7, 1, jour)
+    score_de = vg.scores_organisation(conn, org_id)
+    for m in (chef, a, b):
+        arrivee = conn.execute("SELECT joined_at FROM org_members WHERE org_id = ? AND user_id = ?",
+                               (org_id, m["id"])).fetchone()["joined_at"]
+        assert score_de(m["id"]) == vg.score(conn, m["id"], depuis=arrivee)
+    conn.close()
