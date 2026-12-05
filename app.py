@@ -251,6 +251,15 @@ def _security_headers(response):
         request.path.startswith("/api/") or "user_id" in session
     ):
         response.headers.setdefault("Cache-Control", "no-store")
+    # Feuilles de style, scripts et images : gardes par le navigateur au lieu
+    # d'etre redemandes a chaque page. Les fichiers appeles avec ?v=N changent
+    # de numero a chaque modification, ils peuvent donc etre gardes 7 jours
+    # (penser a augmenter ce numero quand on modifie le fichier).
+    if request.path.startswith("/static/") and response.status_code == 200:
+        if request.args.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=604800"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=3600"
     if IS_PRODUCTION:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
@@ -589,7 +598,17 @@ class PGConnection:
         self._conn.commit()
 
     def close(self):
-        self._conn.close()
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            _rendre_connexion(conn)
+
+    def __del__(self):
+        # Filet de securite : une connexion oubliee (exception avant
+        # conn.close()) retourne quand meme dans la reserve.
+        try:
+            self.close()
+        except Exception:
+            pass
 
 
 class _FakeFetchedCursor:
@@ -606,13 +625,75 @@ class _FakeFetchedCursor:
         return self._rows
 
 
-def get_db():
+# Reserve de connexions (pool). Ouvrir une connexion Neon coute plusieurs
+# allers-retours reseau (TCP, TLS, authentification) : c'etait l'essentiel du
+# temps d'affichage de chaque page, qui en ouvrait 1 a 2, plus 2 par appel
+# d'API du tableau de bord. Les connexions sont maintenant gardees ouvertes et
+# reutilisees ; conn.close() les rend a la reserve au lieu de les fermer.
+_POOL_MAX = int(os.getenv("DB_POOL_MAX", "8"))
+# Neon coupe les connexions quand la base se met en veille : une connexion
+# restee inutilisee plus longtemps que ce delai est testee avant d'etre
+# reutilisee (un seul aller-retour), et remplacee si elle est morte.
+_POOL_VERIF_APRES = 30
+_pool_lock = threading.Lock()
+_pool_libres = []  # (connexion, instant du dernier usage)
+
+
+def _ouvrir_connexion():
     # connect_timeout : evite qu'une base lente a repondre (reveil apres
     # suspension, souci reseau) ne bloque indefiniment l'appelant - au bout
     # de 10s, on echoue proprement (exception geree plus haut) plutot que
     # de risquer un blocage de plusieurs minutes.
-    pg_conn = psycopg2.connect(DATABASE_URL, connect_timeout=10)
-    return PGConnection(pg_conn)
+    return psycopg2.connect(
+        DATABASE_URL, connect_timeout=10,
+        keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3,
+    )
+
+
+def _connexion_vivante(pg_conn, dernier_usage):
+    if pg_conn.closed:
+        return False
+    if time.monotonic() - dernier_usage < _POOL_VERIF_APRES:
+        return True
+    try:
+        with pg_conn.cursor() as cur:
+            cur.execute("SELECT 1")
+        pg_conn.rollback()
+        return True
+    except Exception:
+        return False
+
+
+def _rendre_connexion(pg_conn):
+    """Rend une connexion a la reserve. Ce qui n'a pas ete valide par
+    commit() est annule, exactement comme a la fermeture d'avant."""
+    if pg_conn.closed:
+        return
+    try:
+        pg_conn.rollback()
+    except Exception:
+        pg_conn.close()
+        return
+    with _pool_lock:
+        if len(_pool_libres) < _POOL_MAX:
+            _pool_libres.append((pg_conn, time.monotonic()))
+            return
+    pg_conn.close()
+
+
+def get_db():
+    while True:
+        with _pool_lock:
+            libre = _pool_libres.pop() if _pool_libres else None
+        if libre is None:
+            return PGConnection(_ouvrir_connexion())
+        pg_conn, dernier_usage = libre
+        if _connexion_vivante(pg_conn, dernier_usage):
+            return PGConnection(pg_conn)
+        try:
+            pg_conn.close()
+        except Exception:
+            pass
 
 
 def init_db():

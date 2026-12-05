@@ -139,3 +139,11 @@
 </script>
 <script src="{{ url_for('static', filename='js/motion.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/ocean.js') }}?v=9" defer></script>
+{# Navigation instantanee : quand le pointeur s'attarde sur un lien du menu
+   (ou au premier contact du doigt), le navigateur telecharge deja la page ;
+   le clic l'affiche sans attendre le serveur. Simple telechargement (pas de
+   pre-affichage) : aucun script de la page suivante ne tourne en avance.
+   La deconnexion n'est jamais prechargee. #}
+<script type="speculationrules">
+{"prefetch": [{"where": {"and": [{"selector_matches": "a.nav-link"}, {"not": {"href_matches": "/logout"}}]}, "eagerness": "moderate"}]}
+</script>
