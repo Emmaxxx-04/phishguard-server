@@ -125,7 +125,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v=20">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v=2">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v=3">
 <script>
 /* Micro-animations (static/css/motion.css, static/js/motion.js) : seulement si
    l'appareil n'a pas demande moins d'animations. fg-entree cache les blocs qui
@@ -134,10 +134,12 @@
   var r = document.documentElement;
   if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   r.classList.add('fg-motion', 'fg-entree');
+  // Sans fondu natif entre pages (View Transitions), la page apparait en fondu (motion.css).
+  if(!window.CSSViewTransitionRule) r.classList.add('fg-fondu-page');
   setTimeout(function(){ r.classList.remove('fg-entree'); }, 2500);
 })();
 </script>
-<script src="{{ url_for('static', filename='js/motion.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/motion.js') }}?v=4" defer></script>
 <script src="{{ url_for('static', filename='js/ocean.js') }}?v=9" defer></script>
 {# Navigation instantanee : quand le pointeur s'attarde sur un lien du menu
    (ou au premier contact du doigt), le navigateur telecharge deja la page ;

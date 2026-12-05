@@ -194,8 +194,10 @@
       var c = dernierClic && Date.now() - dernierClic.t < 1500 ? dernierClic : {x:innerWidth - 40, y:40};
       var rayon = Math.hypot(Math.max(c.x, innerWidth - c.x), Math.max(c.y, innerHeight - c.y));
       var vt;
+      root.classList.add('fg-vague');
       try { vt = document.startViewTransition(function(){ choisir.apply(self, args); }); }
-      catch(e){ return choisir.apply(self, args); }
+      catch(e){ root.classList.remove('fg-vague'); return choisir.apply(self, args); }
+      vt.finished.then(function(){ root.classList.remove('fg-vague'); }, function(){ root.classList.remove('fg-vague'); });
       vt.ready.then(function(){
         root.animate({clipPath:['circle(0px at ' + c.x + 'px ' + c.y + 'px)', 'circle(' + rayon + 'px at ' + c.x + 'px ' + c.y + 'px)']},
           {duration:650, easing:'cubic-bezier(.4,0,.2,1)', pseudoElement:'::view-transition-new(root)'});

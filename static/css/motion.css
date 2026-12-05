@@ -186,11 +186,34 @@ html.fg-motion .question-card input:checked{animation:fg-coche .35s var(--fg-res
 /* Puces de periode et filtres : rebond au choix. */
 html.fg-motion :is(.period-chip.active, .fg-chip.on){animation:fg-coche .35s var(--fg-ressort)}
 
-/* ---------- Changement de theme : vague circulaire (View Transitions) ---------- */
-::view-transition-old(root), ::view-transition-new(root){animation:none; mix-blend-mode:normal}
-::view-transition-new(root){z-index:2}
+/* ---------- Passage d'une page a l'autre : fondu enchaine ----------
+   Navigateurs recents (Chrome, Edge, Safari 18.2+) : l'ancienne page s'efface
+   pendant que la nouvelle apparait, sans coupure (View Transitions entre
+   documents). Le prechargement au survol (PR 38) garde la nouvelle page
+   prete : le fondu ne retarde pas son arrivee. */
+@media (prefers-reduced-motion: no-preference){
+  @view-transition{navigation:auto}
+}
+@keyframes fg-fondu-entre{from{opacity:0}}
+@keyframes fg-fondu-sort{to{opacity:0}}
+::view-transition-group(root){animation-duration:.38s}
+::view-transition-old(root){animation:fg-fondu-sort .24s ease-in both}
+::view-transition-new(root){animation:fg-fondu-entre .38s cubic-bezier(.2,.8,.2,1) both}
+/* Autres navigateurs (Firefox...) : la nouvelle page apparait en fondu.
+   Classe posee par _theme.html ; "backwards" ne laisse rien apres coup. */
+html.fg-motion.fg-fondu-page body{animation:fg-fondu-entre .35s cubic-bezier(.2,.8,.2,1) backwards}
+
+/* Onglets de l'espace entreprise (bascule sans recharger) : fondu aussi. */
+html.fg-motion .onglet[data-onglet]:not([hidden]){animation:fg-fondu-entre .32s cubic-bezier(.2,.8,.2,1) backwards}
+
+/* ---------- Changement de theme : vague circulaire (View Transitions) ----------
+   fg-vague n'est posee que pendant le changement de theme (motion.js), pour
+   ne pas toucher au fondu entre pages ci-dessus. */
+html.fg-vague::view-transition-old(root), html.fg-vague::view-transition-new(root){animation:none; mix-blend-mode:normal}
+html.fg-vague::view-transition-new(root){z-index:2}
 
 @media (prefers-reduced-motion: reduce){
   .fg-onde, .fg-reflet, .fg-onde-zone{display:none !important}
   .fg-attend{opacity:1 !important}
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*){animation:none !important}
 }
